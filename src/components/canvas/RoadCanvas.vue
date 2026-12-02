@@ -8,8 +8,8 @@
       <div v-if="placing" class="placement-banner">
         <span class="placement-text">
           Placing
-          <strong class="placement-id">{{ itemAdding?.subject_id }}</strong
-          >. Choose a term below
+          <strong class="placement-id">{{ itemAdding?.subject_id }}</strong>.
+          Choose a term below
         </span>
         <BaseButton
           size="sm"
@@ -26,8 +26,8 @@
       <div v-if="moveSource !== null" class="placement-banner">
         <span class="placement-text">
           Moving
-          <strong class="placement-id">{{ moveSourceSubjectId }}</strong
-          >. Arrow keys to choose a term,
+          <strong class="placement-id">{{ moveSourceSubjectId }}</strong>. Arrow
+          keys to choose a term,
           <BaseKbd class="placement-keys" :keys="['Enter']" /> to place,
           <BaseKbd class="placement-keys" :keys="['Esc']" /> to cancel
         </span>

@@ -1,7 +1,6 @@
 <template>
   <ComboboxInput
     ref="input"
-    :aria-controls="listId"
     :class="{ 'base-field-shell': shell }"
     :model-value="model"
     @update:model-value="(v) => (model = String(v ?? ''))"
@@ -20,9 +19,6 @@
 import "../field.css";
 import { useTemplateRef } from "vue";
 import { ComboboxInput } from "reka-ui";
-import { injectListId } from "./context";
-
-const listId = injectListId();
 
 const model = defineModel<string>({ required: true });
 

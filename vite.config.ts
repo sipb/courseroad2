@@ -62,6 +62,9 @@ export default defineConfig(({ mode }) => ({
       // that route's data loader without a page hand-writing the export.
       experimental: { autoExportsDataLoaders: "src/loaders/**/*" },
       dts: "src/route-map.d.ts",
+      // Only read by the experimental resolver, which this app doesn't
+      // use; set so vue-router stops warning that the default will flip.
+      caseSensitive: false,
     }),
     vue(),
     cspMeta(mode),

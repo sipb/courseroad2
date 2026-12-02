@@ -61,6 +61,8 @@ describe("SuggestionStrip explanation control", () => {
     expect(control.attributes("aria-expanded")).toBe("false");
 
     await control.trigger("click");
+    // PopoverContent mounts after an async hop, not on the next tick.
+    await flushPromises();
     const popover = document.querySelector(".base-popover");
     expect(popover).not.toBeNull();
     // the copy names the mechanism and the one network dependency
