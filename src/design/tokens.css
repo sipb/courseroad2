@@ -1,0 +1,416 @@
+/**
+ * CourseRoad design tokens.
+ *
+ * Surfaces are cool drafting paper rather than warm off-white; cardinal
+ * is used sparingly, for the one mark that matters (the current term's
+ * flag, the primary action), never as wallpaper.
+ *
+ * TYPE, self-hosted: Overpass Variable for display and body, and Overpass
+ * Mono Variable for subject ids, numbers, counts and shortcuts. Both share
+ * one skeleton, so a mono id sits comfortably inside a sans row, and the
+ * fixed advance keeps "5.602" and "GIR:REST" aligned down a list.
+ *
+ * Light is paper, garnet-led; dark is blueprint, blue-black rather than
+ * neutral charcoal, where MIT silver carries every interactive state and
+ * cardinal (--base-brand) is reserved for identity, so red never reads as
+ * an alert. Department colors live in departmentPalette.ts (fixed OKLCH
+ * bands guarantee contrast).
+ *
+ * INTERACTION-STATE STANDARD (every component complies; transitions always
+ * list explicit properties, never `transition: all`):
+ *
+ *   Buttons (and button-shaped things)
+ *     rest      subtle (the default) carries the Inputs rest ring, so
+ *               it keeps a 3:1 edge on any surface; no drop shadow.
+ *     hover     background steps one level (accent → accent-hover,
+ *               surface → surface-2, transparent → accent-tint);
+ *               background-color var(--motion-quick) var(--ease-out);
+ *               no transform.
+ *     active    background steps again + translateY(0.5px) scale(0.99)
+ *               over var(--motion-instant).
+ *     focus     outline: none; box-shadow: var(--base-focus-ring), or
+ *               --base-focus-ring-inset where an edge would clip it.
+ *     disabled  authored, never opacity: color → --base-ink-disabled,
+ *               background → --base-surface-sunken, borders → --base-line.
+ *     loading   aria-busy, pointer-events none, 12px currentColor spinner;
+ *               reduced motion swaps rotation for an opacity pulse.
+ *
+ *   Inputs (the BaseInput shell; ad-hoc inputs must adopt it, not re-derive)
+ *     rest      inset 0 0 0 1px var(--base-line-control): a text field's
+ *               edge is how it reads as a field, so it needs 3:1
+ *               (--base-line-strong is a hairline, ~1.6:1). Field-shaped
+ *               buttons (BaseButton "field") use the same ring
+ *     hover     inset ring → var(--base-ink-3); a trigger holds it while its
+ *               menu is open
+ *     focus     inset 0 0 0 1.5px var(--base-accent), 0 0 0 3px
+ *               var(--base-accent-tint); a trigger takes the Buttons ring
+ *     invalid   same recipe with --base-danger / --base-danger-tint
+ *     disabled  sunken bg + line ring
+ *
+ *   Rows (menu items, palette rows, leaf/branch rows, road lists)
+ *     hover --base-surface-2 (neutral lists) or --base-accent-tint (menus);
+ *     selected --base-accent-tint (+ 3px accent rail where the list has one);
+ *     no transform, no shadow.
+ *
+ *   Reveal-on-hover (card bubbles, row actions)
+ *     opacity 0 + pointer-events none → opacity 1 over var(--motion-quick),
+ *     with the box reserved so rows never reflow. Never display: none.
+ *
+ *   Course chips and cards (a subject's own color, not a rail beside it):
+ *     background = var(--dept-color);
+ *     text = var(--dept-on), or --dept-on-2/-on-3 for lower emphasis (a
+ *     title under an id). Those are fixed opaque greys, not --dept-on
+ *     faded toward transparent, which fades toward the fill's own hue and
+ *     can lose contrast (departmentPalette.spec.ts verifies all three against
+ *     every department). Hover adds a hairline ring, not a bg swap. One anatomy:
+ *       font: var(--text-id-small); height: 22px; padding: 0 var(--space-2);
+ *       border-radius: var(--radius-sm); background: var(--dept-color);
+ *       color: var(--dept-on);
+ *     A larger identity block (ClassCard, a detail panel's header) is the
+ *     same fill at card scale. --dept-rest-mix (below) is for the
+ *     standalone rail/dot indicators beside a row's text, not chip fills;
+ *     those still rest muted and take full chroma on hover/selection.
+ *
+ *   Structural labels (command-palette section heads, term-cell season
+ *     labels) are sentence case, never caps: a coordinate-like label
+ *     (a subject id) reads as --text-id-small mono; a season or term label
+ *     is --text-small sans at weight 500 with tabular figures.
+ *
+ * TOUCH TIER: under @media (max-width: 859px) and (pointer: coarse) every
+ *   control is a 44px target; each component writes the query itself.
+ *
+ * STACKING SCALE (not CSS vars: z-index doesn't inherit, so each site
+ * writes its own literal; new overlays should slot into this order):
+ *   50  BasePopover, MobileNav (the nav bar is fine sharing this level: any
+ *       popover it triggers teleports to the end of <body>, so it still
+ *       paints on top by document order)
+ *   60  BaseTooltip, DetailSheet
+ *   90  CookieConsent (below every sheet; a modal always wins)
+ *  100  BaseSheet, BaseDrawer, and the CommandPalette (a BaseSheet: opened over
+ *       another sheet, it is later in <body>, so it paints on top)
+ *  105  BaseSelect content (must clear a BaseSheet it can be nested inside)
+ *  150  the drag ghost (must clear everything it can be dragged over,
+ *       short of a toast reporting a drag failure)
+ *  200  BaseToastHost (always on top, including over an active drag)
+ */
+
+:root {
+  /* department color: courseColor() sets --dept-color per element. Full
+     chroma is an interaction state (hover/selection/drag/cross-highlight);
+     at rest a rail mixes toward the hairline, so departments read as
+     encoding, not a highlighter set. --dept-rest-mix is the one knob.
+     Written at each point of use, not a :root token (a :root-level
+     --dept-rest would resolve --dept-color to its fallback once, giving
+     every rail the same grey):
+       background: color-mix(in srgb, var(--dept-color, var(--base-line-strong))
+         var(--dept-rest-mix), var(--base-line-strong));
+     interaction state is plain var(--dept-color). */
+  --dept-rest-mix: 70%;
+
+  /* ---------- type ---------- */
+  /* --font-display and --font-text are the same stack on purpose (see the
+     TYPE note above): one voice for headings and body. --font-mono is for
+     ids, figures, counts and key caps. */
+  --font-display: "Overpass Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-text: "Overpass Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Overpass Mono Variable", ui-monospace, Consolas, monospace;
+
+  /* type scale: 1.25 ratio anchored at 14px body */
+  --text-display: 600 1.75rem/1.2 var(--font-display); /* 28px */
+  --text-title: 600 1.375rem/1.25 var(--font-display); /* 22px */
+  --text-heading: 600 1.0625rem/1.35 var(--font-display); /* 17px */
+  --text-body-lg: 400 1rem/1.5 var(--font-text); /* 16px, hero inputs (palette) */
+  --text-body: 400 0.875rem/1.5 var(--font-text); /* 14px */
+  --text-body-strong: 600 0.875rem/1.5 var(--font-text);
+  --text-small: 400 0.78125rem/1.45 var(--font-text); /* 12.5px */
+  --text-micro: 500 0.6875rem/1.4 var(--font-text); /* 11px */
+  /* ids sit one notch above the body scale so they lead the rows they head */
+  --text-id-lg: 600 1.25rem/1.3 var(--font-mono); /* 20px, detail-panel subject id */
+  --text-id: 550 0.875rem/1.4 var(--font-mono); /* 14px, subject ids */
+  --text-id-small: 550 0.78125rem/1.35 var(--font-mono); /* 12.5px */
+  --text-id-micro: 550 0.6875rem/1.3 var(--font-mono); /* 11px */
+  /* Overpass opens up slightly at display sizes; tighten anything ≥22px */
+  --tracking-tight: -0.01em;
+
+  /* ---------- spacing / radius ---------- */
+  /* --space-05 is for optical nudges only (icon baselines, rail gaps);
+     layout stays on the 4px grid */
+  --space-05: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Corners cut like paper, not app icons. Chips/pills keep --radius-full
+     for contrast. Radius by role (locked, don't flatten to one value):
+       --radius-xs (3)  micro: kbd, row-actions, rename input, crumbs
+       --radius-sm (4)  controls: buttons, inputs, class cards, menu rows
+       --radius-md (6)  containers: term cells, program cards, toasts
+       --radius-lg (10) scene floats: palette, sheets/modals
+       --radius-full    pills & bubbles: chips, gauges, dots, year pill */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+
+  /* The phone bottom nav's height, not counting the home-indicator inset
+     (env(safe-area-inset-bottom)) it adds below. Everything that has to
+     clear the nav (panel and canvas padding, toasts, floating controls)
+     reserves this plus that inset, so nothing hides under it or leaves
+     a gap above it. */
+  --mobile-nav-height: 56px;
+
+  /* ---------- motion ---------- */
+  /* Choreography rules:
+     1. Things come from where they were and go where they're going;
+        never fade in from nowhere when an origin exists.
+     2. Enter eases out (decelerate into place); exit eases in.
+     3. Distance ∝ duration: small moves are --motion-quick, panel-scale
+        moves are --motion-standard, scene changes --motion-deliberate.
+     4. Settling (drop, completion) may use --ease-settle's slight
+        overshoot; navigation never overshoots. */
+  --motion-instant: 80ms;
+  --motion-quick: 140ms;
+  --motion-standard: 220ms;
+  --motion-deliberate: 340ms;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0.06, 0.68, 0.19);
+  --ease-in-out: cubic-bezier(0.6, 0.04, 0.3, 1);
+  --ease-settle: cubic-bezier(0.34, 1.36, 0.44, 1);
+}
+
+/* ---------- light: drafting paper ---------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* drafting paper, not institute off-white: a hairline of blue keeps the
+     neutrals from reading as generic warm-grey SaaS chrome. */
+  --base-bg: #eef1f3;
+  --base-surface: #ffffff;
+  --base-surface-2: #f4f6f7; /* nested panels on white */
+  --base-surface-sunken: #e5e9ec; /* wells, empty slots */
+  /* the term-cell working surface: white objects on the drafting paper in
+     light; the lifted level in dark */
+  --base-cell: #ffffff;
+
+  --base-ink: #191c20;
+  --base-ink-2: #484d54;
+  /* hints, captions; toward MIT silver. Dark enough to clear 4.5:1 at
+     12.5px on every light surface, the sunken wells included (5.69 on
+     white, 5.02 on --base-bg, 4.66 on --base-surface-sunken). */
+  --base-ink-3: #62676f;
+  --base-ink-disabled: #adb2b8;
+
+  --base-line: #dde2e5; /* hairlines */
+  --base-line-strong: #c3c9ce;
+  /* ring for a field-shaped control that has to read as one at rest (the
+     road switcher, the search field): ink-3 stepped toward the hairline,
+     just past 3:1 against the header and against the field's own fill.
+     dark takes less ink, since the grey carries further on blue-black */
+  --base-line-control: color-mix(
+    in srgb,
+    var(--base-ink-3) 70%,
+    var(--base-line-strong)
+  );
+
+  /* Plan canvas material (after the Alchemist character lattice on the
+     Stratton lawn), drawn by CanvasGlyphs.vue as an SVG pattern. Hairline
+     weight only. The Connections graph uses --canvas-lattice. */
+  --canvas-glyph: #e0e0e4;
+
+  /* Graph canvas material: a dot lattice sized/offset from the viewport so
+     it pans and zooms with the graph. Dots, not lines: a background stroke
+     near an edge would read as a phantom edge. The dot sits at the tile
+     origin, so halving the tile drops alternate dots instead of sliding
+     the field. */
+  --canvas-lattice: radial-gradient(
+    circle at 0 0,
+    color-mix(in srgb, var(--base-line-strong) 62%, transparent) 0 1.1px,
+    transparent 1.6px
+  );
+
+  /* cardinal: MIT's brand red (#A31F34). Holds white text at 7.5:1; never
+     used to mean status. */
+  --base-accent: #a31f34;
+  --base-accent-hover: #8b1a2c;
+  --base-accent-active: #731523;
+  --base-accent-tint: rgba(163, 31, 52, 0.09);
+  --base-accent-tint-strong: rgba(163, 31, 52, 0.17);
+  --base-on-accent: #ffffff;
+
+  /* solid fill for the one primary action: follows the accent in light;
+     dark lightens the silver so the CTA never reads as a disabled slab */
+  --base-accent-fill: var(--base-accent);
+  --base-accent-fill-hover: var(--base-accent-hover);
+  --base-accent-fill-active: var(--base-accent-active);
+
+  /* identity cardinal (wordmark, Explore's current-term label); in light
+     it is the accent */
+  --base-brand: #a31f34;
+  /* the current-term flag: white-on-cardinal. Same value as --base-brand
+     here; dark needs its own (see below), so this stays a separate token. */
+  --base-brand-flag: #a31f34;
+
+  /* the wordmark tile. Cardinal in both themes, deliberately not overridden
+     below: the mark is one fixed lockup, and the .ico beside it cannot
+     follow a theme. Its white treads carry the contrast (7.5:1). */
+  --base-mark: #a31f34;
+
+  /* degree-progress fill: one calm tonal green; progress is not a warning,
+     so it never borrows the amber. Distinct from --base-ok (functional success
+     like valid drop targets) so that signal stays distinct. */
+  --base-progress: #2e6849;
+  --base-progress-tint: rgba(46, 104, 73, 0.12);
+
+  /* semantics: each clears 4.5:1 as text both on any --base-surface* and on
+     its own -tint. departmentPalette.spec.ts checks department colors the
+     same way. */
+  --base-ok: #1d6a2a;
+  --base-ok-tint: rgba(29, 106, 42, 0.12);
+  --base-warn: #7d5309;
+  --base-warn-tint: rgba(125, 83, 9, 0.14);
+  --base-danger: #b3261e;
+  --base-danger-tint: rgba(179, 38, 30, 0.1);
+  --base-info: #19647f;
+  --base-info-tint: rgba(25, 100, 127, 0.12);
+
+  --base-focus-ring: 0 0 0 2px var(--base-bg), 0 0 0 4px var(--base-accent);
+  /* For a focus target flush with an edge that clips, where the outer
+     ring would be cut off. */
+  --base-focus-ring-inset: inset 0 0 0 2px var(--base-accent);
+
+  --shadow-1:
+    0 1px 2px rgba(26, 28, 31, 0.08), 0 0 0 1px rgba(26, 28, 31, 0.045);
+  /* hover step for small items (class cards, cards); shadow-1 → shadow-2
+     is a popover-scale jump on a 44px card */
+  --shadow-15:
+    0 2px 6px rgba(26, 28, 31, 0.09), 0 0 0 1px rgba(26, 28, 31, 0.045);
+  --shadow-2:
+    0 2px 10px rgba(26, 28, 31, 0.1), 0 0 0 1px rgba(26, 28, 31, 0.045);
+  --shadow-3:
+    0 10px 32px rgba(26, 28, 31, 0.18), 0 0 0 1px rgba(26, 28, 31, 0.05);
+  /* recessed wells (sunken cards, drop zones); themed so dark can deepen it */
+  --shadow-well: inset 0 1px 3px rgba(26, 28, 31, 0.07);
+
+  /* edge of floating surfaces (popovers, toasts, palette); transparent in
+     light because --shadow-3's built-in ring already draws the edge */
+  --base-overlay-line: transparent;
+
+  --base-scrim: rgba(26, 28, 31, 0.4);
+}
+
+/* ---------- dark: blueprint ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Blueprint: blue-black rather than neutral charcoal, so dark mode is
+     not a generic grey inversion. */
+  --base-bg: #10141b;
+  --base-surface: #171b23;
+  --base-surface-2: #1e232c;
+  --base-surface-sunken: #0b0e13;
+  --base-cell: #1e232c;
+
+  --base-ink: #ececee;
+  --base-ink-2: #b6b7bc;
+  --base-ink-3: #999ba1;
+  --base-ink-disabled: #565a61;
+
+  --base-line: #262b35;
+  --base-line-strong: #383f4c;
+  --base-line-control: color-mix(
+    in srgb,
+    var(--base-ink-3) 55%,
+    var(--base-line-strong)
+  );
+
+  /* Glyph field on blueprint: lifted just off the background, never up to
+     the hairline, so the field stays behind the cards rather than beside
+     them. */
+  --canvas-glyph: #1f2530;
+
+  /* silver workhorse: MIT gray carries every interactive state in dark,
+     so the brand red is never mistaken for an alert */
+  --base-accent: #a6b2bb;
+  --base-accent-hover: #b8c2ca;
+  --base-accent-active: #94a0a9;
+  --base-accent-tint: rgba(166, 178, 187, 0.15);
+  --base-accent-tint-strong: rgba(166, 178, 187, 0.24);
+  --base-on-accent: #10141a;
+
+  /* primary-action fill: the silver two steps lighter, so the one CTA is
+     lit (12.4:1 with --base-on-accent) rather than a mid-gray slab reading as
+     disabled */
+  --base-accent-fill: #cdd5db;
+  --base-accent-fill-hover: #dde3e8;
+  --base-accent-fill-active: #bfc9d0;
+
+  /* cardinal for identity only (wordmark, Explore's current-term label);
+     4.66:1 on bg */
+  --base-brand: #d4586c;
+  /* darker than --base-brand: holds white text at 5.1:1, where --base-brand's
+     lighter value (tuned against --base-bg, not white-on-top) would fall short. */
+  --base-brand-flag: #c04057;
+
+  /* degree-progress fill, softened so the tonal green reads on blueprint */
+  --base-progress: #74c096;
+  --base-progress-tint: rgba(116, 192, 150, 0.16);
+
+  --base-ok: #69c97c;
+  --base-ok-tint: rgba(105, 201, 124, 0.16);
+  --base-warn: #d9a13f;
+  --base-warn-tint: rgba(217, 161, 63, 0.16);
+  /* a touch lighter than the light-theme pairing needs, since --danger-tint
+     on --base-surface-2 was the one dark case that didn't clear 4.5:1 with the
+     old value */
+  --base-danger: #ee7878;
+  --base-danger-tint: rgba(238, 120, 120, 0.14);
+  --base-info: #5db3d4;
+  --base-info-tint: rgba(93, 179, 212, 0.14);
+
+  --base-focus-ring: 0 0 0 2px var(--base-bg), 0 0 0 4px var(--base-accent);
+  --base-focus-ring-inset: inset 0 0 0 2px var(--base-accent);
+
+  --shadow-1:
+    0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.045);
+  --shadow-15:
+    0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-2:
+    0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-3:
+    0 12px 36px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-well: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  /* dark leans on hairlines: shadows alone can't separate one surface
+     from another, so floating surfaces get a real edge here */
+  --base-overlay-line: #383f4c;
+
+  --base-scrim: rgba(0, 0, 0, 0.55);
+}
+
+/* Reduced motion: durations collapse, nothing depends on animation. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-instant: 0.01ms;
+    --motion-quick: 0.01ms;
+    --motion-standard: 0.01ms;
+    --motion-deliberate: 0.01ms;
+  }
+}
+
+/* Forced colors drop box-shadow, which draws every focus ring here
+   (focus standard above); a system-colored outline replaces it. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

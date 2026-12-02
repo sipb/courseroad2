@@ -1,0 +1,10 @@
+dist
+coverage
+.vite
+playwright-report
+test-results
+package-lock.json
+
+# Generated: the palette generator is the only writer.
+src/design/departmentColors.css
+src/route-map.d.ts

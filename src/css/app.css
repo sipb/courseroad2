@@ -1,26 +1,169 @@
-@import "@fontsource/roboto/100.css";
-@import "@fontsource/roboto/300.css";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/700.css";
-@import "@fontsource/roboto/900.css";
+/* Global base styles. Design tokens live in src/design/tokens.css. */
 
-.v-expansion-panel-content__wrap {
-  padding: 0 !important;
+/* One box model everywhere. Without this, divs measure content-box while
+   form controls get border-box from the UA stylesheet, so any padded
+   width:100% element (e.g. palette rows) silently overflows its parent. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-.v-treeview-node__label {
-  overflow: visible !important;
+html {
+  overflow-y: auto;
 }
 
-.v-treeview-node__root:before {
-  background-color: transparent !important;
+body {
+  background: var(--base-bg);
+  color: var(--base-ink);
+  font-family: var(--font-text);
+  margin: 0;
 }
 
-.v-treeview-node__level {
-  width: 8px !important;
+/* Middle dot. Overpass files U+00B7 under GDEF as a combining mark, so every
+   shaper zeroes its advance and the dot paints over the next glyph. A fixed
+   box the width of the dot's own advance restores its centering: the ink sits
+   in the middle of that box. Keep the spaces around it in the text, or use
+   .spaced where the markup would trim them. */
+.sep {
+  display: inline-block;
+  width: 0.23em;
+}
+.sep.spaced {
+  margin-inline: 0.25em;
 }
 
-.v-treeview--dense .v-treeview-node__root {
-  min-height: 36px !important;
+/* Pointer target at least 24px (WCAG 2.5.8) for a control drawn smaller:
+   an invisible ::before grows the hit area around the drawn box, so a
+   20px icon button keeps its look. A component that positions the
+   control itself keeps its own position (scoped rules win on
+   specificity); relative only applies where nothing else is set. */
+.base-hit {
+  position: relative;
+}
+.base-hit::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  transform: translate(-50%, -50%);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link: off-screen until focused, then pinned top-left above the
+   header. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 210;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--base-accent-fill);
+  color: var(--base-on-accent);
+  font: var(--text-body-strong);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+  outline: none;
+  box-shadow: var(--base-focus-ring);
+}
+
+#app-wrapper {
+  min-height: 100vh;
+}
+
+/* Theme switch crossfade: enabled for ~300ms only while toggling, so
+   normal interactions stay snappy (see applyThemeAttribute). */
+.theme-transitioning,
+.theme-transitioning *:not(.drag-ghost) {
+  transition:
+    background-color var(--motion-standard) var(--ease-in-out),
+    border-color var(--motion-standard) var(--ease-in-out),
+    color var(--motion-standard) var(--ease-in-out),
+    box-shadow var(--motion-standard) var(--ease-in-out) !important;
+}
+
+/* The drag ghost lives outside any component (created by the drag
+   controller), so its styles are global. */
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  /* Matches the card it was picked up from. */
+  background: var(--ghost-color, var(--base-ink-3));
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-3);
+  padding: 6px 10px;
+  max-width: 220px;
+  will-change: transform;
+}
+.drag-ghost-id {
+  font: var(--text-id-small);
+  color: var(--dept-on);
+}
+.drag-ghost-title {
+  font: var(--text-small);
+  color: var(--dept-on-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Jump to it" flash when the detail view points you at a term cell. */
+.jump-flash {
+  animation: jump-flash 1.2s var(--ease-out);
+}
+@keyframes jump-flash {
+  0%,
+  100% {
+    box-shadow: none;
+  }
+  30% {
+    box-shadow:
+      0 0 0 2px var(--base-accent),
+      0 0 0 6px var(--base-accent-tint-strong);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jump-flash {
+    animation: none;
+  }
+}
+
+/* Quiet, consistent scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--base-line-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--base-line-strong);
+  border-radius: var(--radius-full);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
