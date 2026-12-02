@@ -154,7 +154,7 @@ import BaseIcon from "../../design/components/BaseIcon.vue";
 import BaseWordmark from "../../design/components/BaseWordmark.vue";
 import { programTitle, sortCoursesList } from "../../lib/audit";
 import { seedCoursesOfStudy, seedSelectedSubjects } from "../../lib/onboarding";
-import { useReqListLoader } from "../../loaders/courseData";
+import { useReqListQuery } from "../../queries/catalog";
 import { useAuditStore } from "../../stores/audit";
 import { useCourseDataStore } from "../../stores/courseData";
 
@@ -173,7 +173,7 @@ const emit = defineEmits<{
 
 const auditStore = useAuditStore();
 const store = useCourseDataStore();
-const { status: reqListStatus, refetch: refetchReqList } = useReqListLoader();
+const { status: reqListStatus, refetch: refetchReqList } = useReqListQuery();
 
 const step = ref(0);
 const selectedYear = ref(0);

@@ -46,13 +46,13 @@ function defineCatalogQuery<Data>(
   });
 }
 
-export const useSubjectsLoader = defineCatalogQuery(
+export const useSubjectsQuery = defineCatalogQuery(
   "subjects",
   async () => (await fireroad.getFullCatalog()).data,
   (subjects) => useCourseDataStore().applyCatalog(subjects),
 );
 
-export const useReqListLoader = defineCatalogQuery(
+export const useReqListQuery = defineCatalogQuery(
   "reqList",
   async () => (await fireroad.getRequirementsList()).data,
   (data) => useAuditStore().applyReqList(data),

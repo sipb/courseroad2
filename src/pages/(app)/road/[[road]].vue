@@ -166,7 +166,7 @@ import BaseLink from "../../../design/components/BaseLink.vue";
 import BaseIcon from "../../../design/components/BaseIcon.vue";
 import BasePopover from "../../../design/components/BasePopover.vue";
 import { useIsMobile } from "../../../composables/useIsMobile";
-import { useSubjectsLoader } from "../../../loaders/courseData";
+import { useSubjectsQuery } from "../../../queries/catalog";
 import { flatten } from "../../../lib/types";
 import {
   clearAuditOrigin,
@@ -183,7 +183,7 @@ definePage({
 const store = useCourseDataStore();
 const auth = useAuthStore();
 const isMobile = useIsMobile();
-const { error: subjectsError, refetch: refetchSubjects } = useSubjectsLoader();
+const { error: subjectsError, refetch: refetchSubjects } = useSubjectsQuery();
 
 const footLinksOpen = ref(false);
 /** Which pane shows below 860px; MobileNav switches it. */

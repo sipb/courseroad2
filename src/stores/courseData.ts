@@ -995,7 +995,7 @@ export const useCourseDataStore = defineStore("courseData", {
       this.prereqHighlight = mode;
     },
 
-    /* ---- catalog: fetched by loaders/courseData.ts, applied here ---- */
+    /* ---- catalog: fetched by queries/catalog.ts, applied here ---- */
 
     applyCatalog(subjects: Subject[]) {
       this.subjectsLoaded = true;

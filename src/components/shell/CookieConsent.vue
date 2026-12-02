@@ -36,7 +36,7 @@ import {
   readValue,
   writeValue,
 } from "../../lib/appStorage";
-import { clearPersistedQueryCache } from "../../loaders/courseData";
+import { clearPersistedQueryCache } from "../../queries/catalog";
 import { clearExplorationSnapshot } from "../../lib/connections/persist";
 import { cookies } from "../../lib/cookies";
 import { useAuthStore } from "../../stores/auth";

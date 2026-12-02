@@ -66,7 +66,7 @@ import {
 } from "../lib/offering";
 import { announce } from "../design/announce";
 import { toast } from "../design/toast";
-import { useSubjectsLoader } from "../loaders/courseData";
+import { useSubjectsQuery } from "../queries/catalog";
 import { history } from "./history";
 import { useCourseDataStore } from "./courseData";
 import { useAuditStore } from "./audit";
@@ -827,7 +827,7 @@ export const useConnectionsStore = defineStore("connections", () => {
     status.value = "loading";
     // Resolved here, not at setup: unit tests construct this store without
     // the PiniaColada plugin.
-    const state = await useSubjectsLoader().refresh();
+    const state = await useSubjectsQuery().refresh();
     if (state.status === "error") {
       status.value = "error";
       return;
@@ -1159,7 +1159,7 @@ export const useConnectionsStore = defineStore("connections", () => {
   function retry(): void {
     // refetch(true) rejects on a failed fetch, in which case open() is
     // skipped and the error state from that failure just stands.
-    useSubjectsLoader()
+    useSubjectsQuery()
       .refetch(true)
       .then(() => open())
       .catch(() => {});

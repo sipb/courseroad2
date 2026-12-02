@@ -129,7 +129,7 @@ export const useAuditStore = defineStore("audit", {
     },
 
     /** Applies a fetched requirements list; the fetch itself is
-     * loaders/courseData.ts's useReqListLoader, a Pinia Colada query. */
+     * queries/catalog.ts's useReqListQuery, a Pinia Colada query. */
     applyReqList(data: Record<string, Omit<ReqListEntry, "key">>) {
       this.reqList = Object.keys(data)
         .map((m) => Object.assign(data[m], { key: m }))

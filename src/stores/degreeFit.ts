@@ -19,7 +19,7 @@ import {
   type ProgramFit,
   type ProgramProbe,
 } from "../lib/degreeFit";
-import { useReqListLoader } from "../loaders/courseData";
+import { useReqListQuery } from "../queries/catalog";
 import { formatRoadContents } from "../lib/roads";
 import { fireroad } from "./fireroadClient";
 import { useAuditStore } from "./audit";
@@ -172,7 +172,7 @@ export const useDegreeFitStore = defineStore("degreeFit", () => {
     if (audit.reqList.length === 0) {
       // Resolved here, not at setup: unit tests construct this store
       // without the PiniaColada plugin.
-      const state = await useReqListLoader().refresh();
+      const state = await useReqListQuery().refresh();
       if (state.status === "error") {
         if (token !== scanToken) {
           return;

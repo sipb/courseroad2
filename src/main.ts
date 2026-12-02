@@ -11,7 +11,7 @@ import { DataLoaderPlugin } from "vue-router/experimental";
 
 import { router } from "./router.ts";
 import App from "./App.vue";
-import { QUERY_CACHE_KEY } from "./loaders/courseData";
+import { QUERY_CACHE_KEY } from "./queries/catalog";
 
 import "./css/fonts.css";
 import "./design/tokens.css";

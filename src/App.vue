@@ -20,7 +20,7 @@ import { watch } from "vue";
 import BaseButton from "./design/components/BaseButton.vue";
 import { useSystemThemeSync } from "./composables/useTheme";
 import { fatalError } from "./lib/errorBoundary";
-import { useReqListLoader, useSubjectsLoader } from "./loaders/courseData";
+import { useReqListQuery, useSubjectsQuery } from "./queries/catalog";
 
 function reload() {
   window.location.reload();
@@ -30,9 +30,9 @@ function reload() {
 useSystemThemeSync();
 
 /* ---- catalog + requirements list: shared across every route, so the
-   root kicks them off (Pinia Colada queries, see loaders/courseData.ts) ---- */
-useSubjectsLoader();
-const { error: reqListError } = useReqListLoader();
+   root kicks them off (Pinia Colada queries, see queries/catalog.ts) ---- */
+useSubjectsQuery();
+const { error: reqListError } = useReqListQuery();
 watch(reqListError, (e) => {
   if (e !== null) {
     console.warn("Failed to load the program list:", e);
