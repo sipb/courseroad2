@@ -8,11 +8,16 @@ export function cy(page: Page, name: string): Locator {
   return page.locator(`[data-cy="${name}"]`);
 }
 
+/** The current term, class year and past terms all come from the clock
+ *  (lib/offering.ts). A fall date: Fall '26 is current, IAP '27 next. */
+const E2E_NOW = new Date("2026-10-01T12:00:00");
+
 /**
- * Intercept every FireRoad endpoint with fixtures and drop analytics.
- * The suite runs with no network and identical catalog data every time.
+ * Fixtures for FireRoad, analytics dropped, the clock started at E2E_NOW.
+ * The clock keeps running: frozen time (setFixedTime) stalls throttles.
  */
 export async function mockFireroad(context: BrowserContext): Promise<void> {
+  await context.clock.install({ time: E2E_NOW });
   await context.route("https://fireroad.mit.edu/**", (route) => {
     const url = route.request().url();
     if (url.includes("/courses/all")) {
@@ -30,10 +35,8 @@ export async function mockFireroad(context: BrowserContext): Promise<void> {
 }
 
 /**
- * Pre-seed the storage a returning, consented, onboarded visitor holds,
- * in the appStorage entry envelope ({v, e}); versionNumber must match
- * APP_VERSION or boot wipes local state. The consent flow itself is
- * exercised for real in boot.spec.ts, which skips this seed.
+ * A returning, consented, onboarded visitor's storage, in the {v, e}
+ * envelope. versionNumber must match APP_VERSION or boot wipes it.
  */
 export async function seedReturningVisitor(
   context: BrowserContext,
@@ -102,8 +105,6 @@ export async function openApp(
   await seedReturningVisitor(context);
   await page.goto("/");
   await cy(page, "roadSwitcher").waitFor();
-  // The shell and the road canvas are separate components across a
-  // router-view boundary, so the switcher appearing does not imply the
-  // canvas has.
+  // The canvas is across a router-view boundary from the switcher.
   await page.locator("#canvasScroll").waitFor();
 }
