@@ -3,6 +3,7 @@
 
 import { reactive } from "vue";
 import { STORAGE_KEYS, readValue, writeValue } from "../lib/appStorage";
+import { useCourseDataStore } from "./courseData";
 
 function load(): Set<number> {
   const stored = readValue<unknown>(STORAGE_KEYS.collapsedTerms);
@@ -17,6 +18,10 @@ function load(): Set<number> {
 const state = reactive({ terms: load() });
 
 function save() {
+  // Opted out: the fold still applies, but only for this session.
+  if (useCourseDataStore().cookiesAllowed === false) {
+    return;
+  }
   writeValue(STORAGE_KEYS.collapsedTerms, [...state.terms]);
 }
 

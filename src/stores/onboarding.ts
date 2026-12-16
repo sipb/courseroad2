@@ -14,6 +14,7 @@ import { YEAR_OPTIONS } from "../lib/offering";
 import { DEFAULT_ROAD_NAME, newRoad } from "../lib/roads";
 import { useAuthStore } from "./auth";
 import { useCourseDataStore } from "./courseData";
+import { panelCollapsed } from "./panelCollapsed";
 import { history } from "./history";
 
 /** True while the canvas is asking which year row is the visitor's. */
@@ -49,10 +50,13 @@ export function chooseYear(year: number): void {
   } else {
     // Named where the button is: on a phone the audit is the Progress tab
     // (the shell's 860px breakpoint), otherwise the side panel.
+    const side = useCourseDataStore().panelSide;
     const where =
       window.innerWidth < 860
         ? "under Progress"
-        : `on the ${useCourseDataStore().panelSide}`;
+        : panelCollapsed.value
+          ? `under Progress on the ${side}`
+          : `on the ${side}`;
     toast.ok(
       `Class year: ${YEAR_OPTIONS[year].label}`,
       `Next, add a program ${where} to see what's left.`,

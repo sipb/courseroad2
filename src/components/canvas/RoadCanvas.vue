@@ -721,7 +721,7 @@ void dragState;
 }
 /* Touch tier (tokens.css). Hide IAP beside it is a BaseButton and grows
    on its own. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .year-pill {
     height: 44px;
   }
@@ -876,7 +876,7 @@ void dragState;
   }
 }
 /* Touch: a 44px target without growing the heading. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .year-toggle {
     position: relative;
   }

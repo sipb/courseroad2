@@ -215,7 +215,7 @@ function dismiss() {
 .suggestion-classes > :last-child {
   margin-left: var(--space-1);
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .suggestion-class {
     height: auto;
     min-height: 44px;

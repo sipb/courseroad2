@@ -38,7 +38,7 @@
   color: var(--base-ink-3);
 }
 /* Touch tier (tokens.css); min-height outranks each field's own height. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .base-field-shell {
     min-height: 44px;
   }

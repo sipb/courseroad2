@@ -664,7 +664,7 @@ const placementAriaLabel = computed(() => {
 .term-cell.is-collapsed-prior {
   min-height: 0;
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .prior-collapsed {
     min-height: 44px;
   }
@@ -774,7 +774,7 @@ const placementAriaLabel = computed(() => {
 }
 /* Touch: a 44px hit area that grows into the cell's top padding, so it
    neither changes the layout nor reaches the hours or Add slot below. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .term-toggle {
     position: relative;
   }
@@ -827,7 +827,7 @@ const placementAriaLabel = computed(() => {
   min-height: 36px;
   padding: var(--space-1) var(--space-3);
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .term-fold {
     min-height: 44px;
   }
@@ -1088,6 +1088,28 @@ button.term-hours:hover {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     padding-top: var(--space-2);
     padding-left: 0;
+  }
+}
+
+/* Touch in classic, cards get wider tracks, since their touch badges take 44px each. */
+@media (pointer: coarse) {
+  .is-classic .term-head .term-hydrant {
+    position: relative;
+    width: 24px;
+    height: 24px;
+  }
+  .is-classic .term-head .term-hydrant::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .is-classic .term-classes,
+  .is-classic .is-prior-credit .term-classes {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
 }
 

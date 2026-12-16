@@ -964,8 +964,8 @@ const crossLit = computed(
 }
 
 /* Touch tier (tokens.css): the row and its actions are 44px targets on
-   a phone, so leaf rows grow instead of the buttons overhanging them. */
-@media (max-width: 859px) and (pointer: coarse) {
+   touch, so leaf rows grow instead of the buttons overhanging them. */
+@media (pointer: coarse) {
   .leaf-line {
     min-height: 44px;
     padding-block: 0;

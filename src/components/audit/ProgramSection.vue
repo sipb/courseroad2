@@ -437,7 +437,7 @@ watch(
 }
 /* Touch tier: the 44px header buttons take width from the title, so it
    gets a third line before it ellipses. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .program-title {
     -webkit-line-clamp: 3;
     line-clamp: 3;

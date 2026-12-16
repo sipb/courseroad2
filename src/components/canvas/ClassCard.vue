@@ -647,8 +647,8 @@ function onHoverEnd() {
 }
 
 /* Touch tier (tokens.css): a 44px corner badge would cover the card body
-   and the card above, so on a phone both become end zones. */
-@media (max-width: 859px) and (pointer: coarse) {
+   and the card above, so on touch both become end zones. */
+@media (pointer: coarse) {
   .card-remove,
   .card-warning {
     position: relative;

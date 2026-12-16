@@ -324,7 +324,7 @@ const previewTreeWithIds = computed(() => {
   min-height: 24px;
 }
 /* Touch tier (tokens.css); this rule outranks BaseLink's own. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .audit-link {
     min-height: 44px;
   }

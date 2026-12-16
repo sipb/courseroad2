@@ -200,7 +200,7 @@ export default { name: "PrereqTree" };
 .chip-check {
   flex-shrink: 0;
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .prereq-chip {
     height: auto;
     min-height: 44px;

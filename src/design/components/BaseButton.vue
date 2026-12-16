@@ -159,9 +159,9 @@ const classes = computed(() => [
   padding: 0;
 }
 
-/* Phone with a touch pointer: every size is a 44px target (tokens.css,
-   TOUCH TIER). A mouse in a narrow window keeps the compact sizes. */
-@media (max-width: 859px) and (pointer: coarse) {
+/* Any touch screen, tablets in landscape too: every size is a 44px target
+   (tokens.css, TOUCH TIER). A mouse keeps the compact sizes. */
+@media (pointer: coarse) {
   .s-md,
   .s-sm,
   .s-xs {
@@ -282,7 +282,7 @@ const classes = computed(() => [
   border-radius: var(--radius-xs);
   text-underline-offset: 2px;
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .v-link,
   .v-quiet {
     min-height: 44px;

@@ -232,7 +232,7 @@ function onOpenAutoFocus(event: Event) {
 }
 /* Touch tier (tokens.css): BaseButton's own rule grows height only, since
    this button is not icon-only. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .base-sheet-close {
     width: 44px;
     height: 44px;

@@ -34,8 +34,8 @@
   color: var(--base-ink-disabled);
   cursor: default;
 }
-/* Touch tier (tokens.css): rows are 44px targets on a phone. */
-@media (max-width: 859px) and (pointer: coarse) {
+/* Touch tier (tokens.css): rows are 44px targets on touch. */
+@media (pointer: coarse) {
   .base-row {
     min-height: 44px;
   }

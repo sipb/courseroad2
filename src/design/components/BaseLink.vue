@@ -76,9 +76,9 @@ const {
   color: inherit;
   text-decoration: none;
 }
-/* Touch tier (tokens.css): a standalone link is a 44px target on a
-   phone. Inline links stay text-sized, as WCAG 2.5.8 allows. */
-@media (max-width: 859px) and (pointer: coarse) {
+/* Touch tier (tokens.css): a standalone link is a 44px target on
+   touch. Inline links stay text-sized, as WCAG 2.5.8 allows. */
+@media (pointer: coarse) {
   .t-quiet {
     min-height: 44px;
   }

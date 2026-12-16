@@ -1361,7 +1361,7 @@ watch(
   box-shadow: none;
   background: var(--base-surface-sunken);
 }
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .subject-chip,
   .term-fit {
     height: auto;

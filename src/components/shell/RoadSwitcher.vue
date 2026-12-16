@@ -454,7 +454,7 @@ async function commitRename() {
 }
 /* Touch tier (tokens.css): the hidden count slot widens with the actions
    so the name ellipses before it runs under them. */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .switch-icon-btn {
     width: 44px;
     height: 44px;

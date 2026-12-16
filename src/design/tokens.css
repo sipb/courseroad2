@@ -79,8 +79,8 @@
  *     (a subject id) reads as --text-id-small; a season or term label
  *     is --text-small sans at weight 500 with tabular figures.
  *
- * TOUCH TIER: under @media (max-width: 859px) and (pointer: coarse) every
- *   control is a 44px target; each component writes the query itself.
+ * TOUCH TIER: under @media (pointer: coarse), at any width, every control
+ *   is a 44px target; each component writes the query itself.
  *
  * STACKING SCALE (not CSS vars: z-index doesn't inherit, so each site
  * writes its own literal; new overlays should slot into this order):

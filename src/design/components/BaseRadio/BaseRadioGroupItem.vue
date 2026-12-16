@@ -46,7 +46,7 @@ const { disabled = false, choice = false } = defineProps<{
     color var(--motion-quick) var(--ease-out);
 }
 /* Touch tier (tokens.css). */
-@media (max-width: 859px) and (pointer: coarse) {
+@media (pointer: coarse) {
   .base-choice {
     min-height: 44px;
   }

@@ -1,5 +1,6 @@
 <template>
   <aside
+    ref="panelEl"
     class="progress-panel"
     aria-label="Degree progress"
     :class="{
@@ -15,9 +16,9 @@
       v-if="railShown"
       type="button"
       class="panel-rail"
-      aria-label="Show degree progress"
+      aria-label="Show progress"
       :aria-expanded="false"
-      @click="setPanelCollapsed(false)"
+      @click="toggleFold(false)"
     >
       <BaseIcon :name="panelIcon" :size="16" />
       <span class="rail-label" aria-hidden="true">Progress</span>
@@ -96,9 +97,10 @@
           variant="ghost"
           size="xs"
           icon-only
-          aria-label="Hide degree progress"
+          class="panel-hide"
+          aria-label="Hide progress"
           :aria-expanded="true"
-          @click="setPanelCollapsed(true)"
+          @click="toggleFold(true)"
         >
           <BaseIcon :name="panelIcon" :size="14" />
         </BaseButton>
@@ -156,7 +158,13 @@
               v-if="!hasPrograms"
             >
               Add a major or minor
-              {{ isMobile ? "under Progress" : `on the ${panelSide}` }}
+              {{
+                isMobile
+                  ? "under Progress"
+                  : railShown
+                    ? `under Progress on the ${panelSide}`
+                    : `on the ${panelSide}`
+              }}
               to see what's left.</template
             >
           </p>
@@ -198,6 +206,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  useTemplateRef,
   watch,
 } from "vue";
 
@@ -259,6 +268,30 @@ const detailOpen = computed(() => store.classInfoStack.length > 0);
 /** Phones show the panel as its own pane, so the fold is desktop only. */
 const railShown = computed(
   () => panelCollapsed.value && !isMobile.value && !detailOpen.value,
+);
+/* Each toggle removes the button that was pressed, so focus moves to
+   the one that replaces it instead of falling back to the page. */
+const panelEl = useTemplateRef<HTMLElement>("panelEl");
+function toggleFold(collapsed: boolean) {
+  setPanelCollapsed(collapsed);
+  void nextTick(() => {
+    panelEl.value
+      ?.querySelector<HTMLElement>(collapsed ? ".panel-rail" : ".panel-hide")
+      ?.focus();
+  });
+}
+// A program added while folded (from the palette) would change nothing
+// visible, so the panel unfolds to show it.
+watch(
+  () => [
+    activeRoad.value,
+    roads.value[activeRoad.value]?.contents.coursesOfStudy.length ?? 0,
+  ] as const,
+  ([road, count], [prevRoad, prevCount]) => {
+    if (road === prevRoad && count > prevCount && panelCollapsed.value) {
+      setPanelCollapsed(false);
+    }
+  },
 );
 const panelIcon = computed(() =>
   panelSide.value === "right" ? "panelRight" : "panelLeft",
@@ -360,6 +393,9 @@ function focusSearch() {
 .panel-rail:hover {
   background: var(--base-surface-2);
   color: var(--base-ink);
+}
+.panel-rail:active {
+  background: var(--base-control-active);
 }
 .panel-rail:focus-visible {
   outline: none;
