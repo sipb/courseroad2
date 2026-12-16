@@ -16,7 +16,14 @@
           It uses
           <BaseLink href="https://fireroad.mit.edu" external>FireRoad</BaseLink
           >, which provides the subject catalog, the requirements engine, and
-          cloud sync.
+          cloud sync. The Explore view was inspired by
+          <BaseLink href="https://nerdxing.mit.edu/" external>NerdXing</BaseLink
+          >, a tool made by the
+          <BaseLink
+            href="https://computing.mit.edu/about/people/undergraduate-advisory-group/"
+            external
+            >SCC Undergraduate Advising Group</BaseLink
+          >.
         </p>
 
         <h2>Disclaimer</h2>
