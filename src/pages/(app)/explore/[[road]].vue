@@ -86,7 +86,12 @@
       <!-- DOM order stays canvas-then-panel (node-panel's v-if would break
            the v-else chain above if moved first); order:-1 in the stylesheet
            makes it match the audit panel. -->
-      <NodePanel v-if="showPanel" @open="onOpen" @add="onAdd" />
+      <NodePanel
+        v-if="showPanel"
+        :foldable="!narrow"
+        @open="onOpen"
+        @add="onAdd"
+      />
     </div>
   </main>
 </template>

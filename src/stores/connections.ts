@@ -1126,7 +1126,7 @@ export const useConnectionsStore = defineStore("connections", () => {
 
   function tidy(): void {
     layout.value = tidyLayout(layout.value, graph.value);
-    requestFrame();
+    requestFrame(undefined, COMPACT_ZOOM);
   }
 
   /** Every pan/zoom lands here; the snapshot is written after a quiet moment, not on every pointermove. */

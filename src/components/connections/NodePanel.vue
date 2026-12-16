@@ -1,270 +1,313 @@
 <template>
   <aside
+    ref="panelEl"
     class="node-panel"
-    :class="{ 'panel-right': courseData.panelSide === 'right' }"
+    :class="{
+      'panel-right': courseData.panelSide === 'right',
+      'is-collapsed': railShown,
+    }"
     aria-label="Connections"
   >
-    <!-- inline "add to a term"; discovery never leaves the graph -->
-    <TermPicker v-if="store.placementRequest" />
+    <button
+      v-if="railShown"
+      type="button"
+      class="panel-rail"
+      aria-label="Show connections"
+      :aria-expanded="false"
+      @click="toggleFold(false)"
+    >
+      <BaseIcon :name="panelIcon" :size="16" />
+      <span class="rail-label" aria-hidden="true">Connections</span>
+    </button>
+    <!-- v-show, not v-if: folding keeps the list's scroll position. -->
+    <div v-show="!railShown" class="panel-stack">
+      <!-- inline "add to a term"; discovery never leaves the graph -->
+      <TermPicker v-if="store.placementRequest" />
 
-    <div v-if="subject" class="panel-head">
-      <div class="panel-ident" :style="{ '--dept-color': color }">
-        <div class="head-id-row">
-          <h2 class="head-id" data-cy="connectionSelectedId">
-            {{ subject.subject_id }}
-          </h2>
-          <BaseButton
-            variant="ghost"
-            size="xs"
-            icon-only
-            class="head-close"
-            aria-label="Clear selection"
-            @click="store.select(undefined)"
-          >
-            <BaseIcon name="close" :size="13" />
-          </BaseButton>
+      <div v-if="subject" class="panel-head">
+        <div class="panel-ident" :style="{ '--dept-color': color }">
+          <div class="head-id-row">
+            <h2 class="head-id" data-cy="connectionSelectedId">
+              {{ subject.subject_id }}
+            </h2>
+            <BaseButton
+              variant="ghost"
+              size="xs"
+              icon-only
+              class="head-close"
+              aria-label="Clear selection"
+              @click="store.select(undefined)"
+            >
+              <BaseIcon name="close" :size="13" />
+            </BaseButton>
+          </div>
+          <p class="head-title">{{ subject.title }}</p>
         </div>
-        <p class="head-title">{{ subject.title }}</p>
-      </div>
-      <p v-if="headFacts.length" class="head-facts meta-list">
-        <span
-          v-for="fact in headFacts"
-          :key="fact.text"
-          :class="{ 'fact-warn': fact.warn }"
-          >{{ fact.text }}</span
-        >
-      </p>
-      <div v-if="headMissing.length" class="head-missing">
-        <span class="missing-label">Needs</span>
-        <BaseChip
-          v-for="id in headMissing"
-          :key="id"
-          interactive
-          mono
-          :title="`Show ${id} on the graph`"
-          @click="store.revealMissingPrereq(subject.subject_id, id)"
-        >
-          {{ id }}
-        </BaseChip>
-        <span v-if="headMissingApproximate" class="missing-more">+ more</span>
-      </div>
-      <p v-if="subject.description" class="head-desc">
-        {{ subject.description }}
-      </p>
-      <p v-if="headMetaParts.length" class="head-meta meta-list">
-        <span v-for="part in headMetaParts" :key="part">{{ part }}</span>
-      </p>
-      <div class="head-actions">
-        <BaseButton
-          v-if="isOnRoad"
-          size="sm"
-          variant="primary"
-          title="Open it on your road"
-          @click="emit('open', subject.subject_id)"
-        >
-          Go to it
-        </BaseButton>
-        <template v-else>
+        <p v-if="headFacts.length" class="head-facts meta-list">
+          <span
+            v-for="fact in headFacts"
+            :key="fact.text"
+            :class="{ 'fact-warn': fact.warn }"
+            >{{ fact.text }}</span
+          >
+        </p>
+        <div v-if="headMissing.length" class="head-missing">
+          <span class="missing-label">Needs</span>
+          <BaseChip
+            v-for="id in headMissing"
+            :key="id"
+            interactive
+            mono
+            :title="`Show ${id} on the graph`"
+            @click="store.revealMissingPrereq(subject.subject_id, id)"
+          >
+            {{ id }}
+          </BaseChip>
+          <span v-if="headMissingApproximate" class="missing-more">+ more</span>
+        </div>
+        <p v-if="subject.description" class="head-desc">
+          {{ subject.description }}
+        </p>
+        <p v-if="headMetaParts.length" class="head-meta meta-list">
+          <span v-for="part in headMetaParts" :key="part">{{ part }}</span>
+        </p>
+        <div class="head-actions">
           <BaseButton
+            v-if="isOnRoad"
             size="sm"
             variant="primary"
-            @click="emit('add', subject.subject_id)"
+            title="Open it on your road"
+            @click="emit('open', subject.subject_id)"
           >
-            Add to road
+            Go to it
           </BaseButton>
-          <BaseButton size="sm" @click="emit('open', subject.subject_id)">
-            Open
+          <template v-else>
+            <BaseButton
+              size="sm"
+              variant="primary"
+              @click="emit('add', subject.subject_id)"
+            >
+              Add to road
+            </BaseButton>
+            <BaseButton size="sm" @click="emit('open', subject.subject_id)">
+              Open
+            </BaseButton>
+          </template>
+          <BaseButton size="sm" :title="expandTitle" @click="toggleExpand">
+            {{ expandLabel }}
           </BaseButton>
-        </template>
-        <BaseButton size="sm" :title="expandTitle" @click="toggleExpand">
-          {{ expandLabel }}
-        </BaseButton>
-        <BaseButton
-          v-if="isExpanded && hasMore"
-          size="sm"
-          title="Hide the subjects this one revealed"
-          @click="store.collapse(store.selectedId!)"
-        >
-          Collapse
-        </BaseButton>
-        <BaseButton
-          size="sm"
-          :title="pinTitle"
-          @click="store.togglePin(subject.subject_id)"
-        >
-          {{ isPinned ? "Unpin" : "Pin" }}
-        </BaseButton>
-        <BaseButton
-          size="sm"
-          variant="danger"
-          title="Remove from graph"
-          @click="store.remove(subject.subject_id)"
-        >
-          Remove
-        </BaseButton>
-      </div>
-    </div>
-
-    <div v-else class="panel-empty-head">
-      <h2 class="panel-empty-title">Connections</h2>
-      <p class="panel-empty-copy">
-        Select a subject on the graph to list its connections here, ranked, with
-        the reason for each.
-      </p>
-    </div>
-
-    <!-- with nothing selected, the anchors are the way in -->
-    <div v-if="!subject && anchors.length" class="panel-body">
-      <div class="panel-section">
-        Starting subjects
-        <span class="section-count">{{ anchors.length }}</span>
-      </div>
-      <ul class="neighbor-list">
-        <li v-for="a in anchors" :key="a.id">
-          <button
-            class="anchor-row"
-            :style="{ '--dept-color': a.color }"
-            @click="store.focusNode(a.id)"
+          <BaseButton
+            v-if="isExpanded && hasMore"
+            size="sm"
+            title="Hide the subjects this one revealed"
+            @click="store.collapse(store.selectedId!)"
           >
-            <span class="neighbor-bar" aria-hidden="true" />
-            <span class="neighbor-text">
-              <span class="neighbor-id">{{ a.id }}</span>
-              <span class="neighbor-title">{{ a.subject.title }}</span>
-            </span>
-          </button>
-        </li>
-      </ul>
-    </div>
-
-    <!-- ranked neighbors -->
-    <div v-if="subject" class="panel-body">
-      <div class="panel-section">
-        Connections
-        <span v-if="neighbors.length" class="section-count">{{
-          neighbors.length
-        }}</span>
+            Collapse
+          </BaseButton>
+          <BaseButton
+            size="sm"
+            :title="pinTitle"
+            @click="store.togglePin(subject.subject_id)"
+          >
+            {{ isPinned ? "Unpin" : "Pin" }}
+          </BaseButton>
+          <BaseButton
+            size="sm"
+            variant="danger"
+            title="Remove from graph"
+            @click="store.remove(subject.subject_id)"
+          >
+            Remove
+          </BaseButton>
+        </div>
       </div>
 
-      <p v-if="!neighbors.length" class="panel-note">No connections to show.</p>
+      <div v-else class="panel-empty-head">
+        <h2 class="panel-empty-title">Connections</h2>
+        <p class="panel-empty-copy">
+          Select a subject on the graph to list its connections here, ranked,
+          with the reason for each.
+        </p>
+      </div>
 
-      <ul v-else class="neighbor-list">
-        <li v-for="n in neighbors" :key="n.id">
-          <div
-            class="neighbor"
-            :class="{
-              stale: !n.offered,
-              hovered: store.hoverId === n.id,
-            }"
-            @mouseenter="store.hover(n.id, 'panel')"
-            @mouseleave="store.hover(undefined, 'panel')"
-          >
-            <div class="neighbor-row">
-              <button
-                class="neighbor-main"
-                :data-cy="`connectionNeighbor_${n.id.replace('.', '_')}`"
-                :title="
-                  n.onCanvas ? `Select ${n.id}` : `Show ${n.id} on the graph`
-                "
-                @click="store.focusNeighbor(store.selectedId!, n.id)"
-              >
-                <span
-                  class="neighbor-bar"
-                  :style="courseColorStyle(n.subject)"
-                />
-                <span class="neighbor-text">
-                  <span class="neighbor-id-row">
-                    <span class="neighbor-id">{{ n.id }}</span>
-                    <span
-                      v-if="n.crossing"
-                      class="cross-flag"
-                      title="Connects a different department"
-                      >Cross-dept.</span
-                    >
-                    <span
-                      v-if="n.onCanvas"
-                      class="oncanvas-flag"
-                      title="On the graph"
-                      ><span class="sr-only">, on the graph</span></span
-                    >
-                  </span>
-                  <span class="neighbor-title">{{ n.subject.title }}</span>
-                  <span class="neighbor-reason">{{ n.reason }}</span>
-                  <span v-if="n.reasons.length > 1" class="sr-only">
-                    Also:
-                    {{
-                      n.reasons
-                        .slice(1)
-                        .map((r) => r.label)
-                        .join("; ")
-                    }}.</span
-                  >
-                  <span class="neighbor-meta meta-list">
-                    <span v-if="n.rating"
-                      >rated {{ n.rating.toFixed(1) }}/7</span
-                    >
-                    <span v-if="n.hours">{{ Math.round(n.hours) }} h/wk</span>
-                    <span v-if="n.status">{{
-                      n.status === "taken" ? "Taken" : "Planned"
-                    }}</span>
-                    <span v-if="readyText(n)">{{ readyText(n) }}</span>
-                    <span v-if="n.requirementBadge">{{
-                      n.requirementBadge
-                    }}</span>
-                    <span v-if="!n.offered">not offered</span>
-                  </span>
-                </span>
-              </button>
-              <div class="neighbor-actions">
-                <BaseButton
-                  variant="ghost"
-                  size="xs"
-                  icon-only
-                  title="Add to a term"
-                  :aria-label="`Add ${n.id} to a term`"
-                  @click="emit('add', n.id)"
+      <!-- with nothing selected, the anchors are the way in -->
+      <div v-if="!subject && anchors.length" class="panel-body">
+        <div class="panel-section">
+          Starting subjects
+          <span class="section-count">{{ anchors.length }}</span>
+        </div>
+        <ul class="neighbor-list">
+          <li v-for="a in anchors" :key="a.id">
+            <button
+              class="anchor-row"
+              :style="{ '--dept-color': a.color }"
+              @click="store.focusNode(a.id)"
+            >
+              <span class="neighbor-bar" aria-hidden="true" />
+              <span class="neighbor-text">
+                <span class="neighbor-id">{{ a.id }}</span>
+                <span class="neighbor-title">{{ a.subject.title }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- ranked neighbors -->
+      <div v-if="subject" class="panel-body">
+        <div class="panel-section">
+          Connections
+          <span v-if="neighbors.length" class="section-count">{{
+            neighbors.length
+          }}</span>
+        </div>
+
+        <p v-if="!neighbors.length" class="panel-note">
+          No connections to show.
+        </p>
+
+        <ul v-else class="neighbor-list">
+          <li v-for="n in neighbors" :key="n.id">
+            <div
+              class="neighbor"
+              :class="{
+                stale: !n.offered,
+                hovered: store.hoverId === n.id,
+              }"
+              @mouseenter="store.hover(n.id, 'panel')"
+              @mouseleave="store.hover(undefined, 'panel')"
+            >
+              <div class="neighbor-row">
+                <button
+                  class="neighbor-main"
+                  :data-cy="`connectionNeighbor_${n.id.replace('.', '_')}`"
+                  :title="
+                    n.onCanvas ? `Select ${n.id}` : `Show ${n.id} on the graph`
+                  "
+                  @click="store.focusNeighbor(store.selectedId!, n.id)"
                 >
-                  <BaseIcon name="plus" :size="13" />
-                </BaseButton>
+                  <span
+                    class="neighbor-bar"
+                    :style="courseColorStyle(n.subject)"
+                  />
+                  <span class="neighbor-text">
+                    <span class="neighbor-id-row">
+                      <span class="neighbor-id">{{ n.id }}</span>
+                      <span
+                        v-if="n.crossing"
+                        class="cross-flag"
+                        title="Connects a different department"
+                        >Cross-dept.</span
+                      >
+                      <span
+                        v-if="n.onCanvas"
+                        class="oncanvas-flag"
+                        title="On the graph"
+                        ><span class="sr-only">, on the graph</span></span
+                      >
+                    </span>
+                    <span class="neighbor-title">{{ n.subject.title }}</span>
+                    <span class="neighbor-reason">{{ n.reason }}</span>
+                    <span v-if="n.reasons.length > 1" class="sr-only">
+                      Also:
+                      {{
+                        n.reasons
+                          .slice(1)
+                          .map((r) => r.label)
+                          .join("; ")
+                      }}.</span
+                    >
+                    <span class="neighbor-meta meta-list">
+                      <span v-if="n.rating"
+                        >rated {{ n.rating.toFixed(1) }}/7</span
+                      >
+                      <span v-if="n.hours">{{ Math.round(n.hours) }} h/wk</span>
+                      <span v-if="n.status">{{
+                        n.status === "taken" ? "Taken" : "Planned"
+                      }}</span>
+                      <span v-if="readyText(n)">{{ readyText(n) }}</span>
+                      <span v-if="n.requirementBadge">{{
+                        n.requirementBadge
+                      }}</span>
+                      <span v-if="!n.offered">not offered</span>
+                    </span>
+                  </span>
+                </button>
+                <div class="neighbor-actions">
+                  <BaseButton
+                    variant="ghost"
+                    size="xs"
+                    icon-only
+                    title="Add to a term"
+                    :aria-label="`Add ${n.id} to a term`"
+                    @click="emit('add', n.id)"
+                  >
+                    <BaseIcon name="plus" :size="13" />
+                  </BaseButton>
+                </div>
+              </div>
+              <div
+                v-if="n.readiness?.kind === 'missing'"
+                class="neighbor-missing"
+              >
+                <span class="missing-label">Needs</span>
+                <BaseChip
+                  v-for="id in n.readiness.missing.slice(0, 4)"
+                  :key="id"
+                  interactive
+                  mono
+                  :title="`Show ${id} on the graph`"
+                  @click="store.revealMissingPrereq(n.id, id)"
+                >
+                  {{ id }}
+                </BaseChip>
+                <span
+                  v-if="
+                    n.readiness.missing.length > 4 || n.readiness.approximate
+                  "
+                  class="missing-more"
+                  >+ more</span
+                >
               </div>
             </div>
-            <div
-              v-if="n.readiness?.kind === 'missing'"
-              class="neighbor-missing"
-            >
-              <span class="missing-label">Needs</span>
-              <BaseChip
-                v-for="id in n.readiness.missing.slice(0, 4)"
-                :key="id"
-                interactive
-                mono
-                :title="`Show ${id} on the graph`"
-                @click="store.revealMissingPrereq(n.id, id)"
-              >
-                {{ id }}
-              </BaseChip>
-              <span
-                v-if="n.readiness.missing.length > 4 || n.readiness.approximate"
-                class="missing-more"
-                >+ more</span
-              >
-            </div>
-          </div>
-        </li>
-      </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div v-if="foldable && !railShown" class="panel-foot">
+      <BaseTooltip text="Hide connections">
+        <BaseButton
+          variant="ghost"
+          size="xs"
+          icon-only
+          class="panel-hide"
+          aria-label="Hide connections"
+          :aria-expanded="true"
+          @click="toggleFold(true)"
+        >
+          <BaseIcon :name="panelIcon" :size="14" />
+        </BaseButton>
+      </BaseTooltip>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 import BaseButton from "../../design/components/BaseButton.vue";
 import BaseChip from "../../design/components/BaseChip.vue";
 import BaseIcon from "../../design/components/BaseIcon.vue";
+import BaseTooltip from "../../design/components/BaseTooltip.vue";
 import TermPicker from "./TermPicker.vue";
+import { usePanelFoldFocus } from "../../composables/usePanelFoldFocus";
+import "../../design/components/rail.css";
 import { courseColor, courseColorStyle } from "../../lib/colors";
 import { useConnectionsStore, type NodeView } from "../../stores/connections";
 import { useCourseDataStore } from "../../stores/courseData";
 import type { RankedNeighbor } from "../../lib/connections/rank";
+import { panelCollapsed, setPanelCollapsed } from "../../stores/panelCollapsed";
+
+const props = defineProps<{ foldable: boolean }>();
 
 const emit = defineEmits<{
   (e: "open", id: string): void;
@@ -273,6 +316,29 @@ const emit = defineEmits<{
 
 const store = useConnectionsStore();
 const courseData = useCourseDataStore();
+
+/** Below 860px the panel is a sheet, so no fold. A selection or a pending
+    placement holds it open, like a class detail on the plan. */
+const railShown = computed(
+  () =>
+    props.foldable &&
+    panelCollapsed.value &&
+    store.selectedId === undefined &&
+    store.placementRequest === undefined,
+);
+const panelIcon = computed(() =>
+  courseData.panelSide === "right" ? "panelRight" : "panelLeft",
+);
+const panelEl = useTemplateRef<HTMLElement>("panelEl");
+usePanelFoldFocus(panelEl, railShown);
+function toggleFold(collapsed: boolean) {
+  // What holds the panel open has to go too, or Hide changes nothing.
+  if (collapsed) {
+    store.cancelPlacement();
+    store.select(undefined);
+  }
+  setPanelCollapsed(collapsed);
+}
 
 const subject = computed(() => store.selectedSubject);
 const neighbors = computed<RankedNeighbor[]>(() => store.rankedNeighbors);
@@ -425,6 +491,23 @@ function toggleExpand() {
   order: 1;
   border-right: none;
   border-left: 1px solid var(--base-line);
+}
+.panel-stack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Folded: a full-height strip, one target, matching the plan's rail. */
+.node-panel.is-collapsed {
+  width: var(--panel-rail-width);
+}
+/* Hide sits bottom right, where the plan's does. */
+.panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--base-line);
 }
 /* On small screens the panel rides over the canvas as a sheet; the page
    only renders it while a selection or a pending placement gives it work. */

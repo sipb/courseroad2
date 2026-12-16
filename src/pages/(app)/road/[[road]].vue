@@ -218,6 +218,8 @@ import BaseIcon from "../../../design/components/BaseIcon.vue";
 import BasePopover from "../../../design/components/BasePopover.vue";
 import BaseTooltip from "../../../design/components/BaseTooltip.vue";
 import { useIsMobile } from "../../../composables/useIsMobile";
+import { usePanelFoldFocus } from "../../../composables/usePanelFoldFocus";
+import "../../../design/components/rail.css";
 import { useCatalogState, useSubjectsQuery } from "../../../queries/catalog";
 import { flatten } from "../../../lib/types";
 import {
@@ -261,20 +263,19 @@ function closeDetail() {
 const roads = computed(() => store.roads);
 const activeRoad = computed(() => store.activeRoad);
 const detailOpen = computed(() => store.classInfoStack.length > 0);
-/** Phones show the panel as its own pane, so the fold is desktop only. */
+/** Desktop only (phones show the panel as its own pane). A class detail
+    lives in the panel, so opening one unfolds it. */
 const railShown = computed(
   () => panelCollapsed.value && !isMobile.value && !detailOpen.value,
 );
-/* Each toggle removes the button that was pressed, so focus moves to
-   the one that replaces it instead of falling back to the page. */
 const panelEl = useTemplateRef<HTMLElement>("panelEl");
+usePanelFoldFocus(panelEl, railShown);
 function toggleFold(collapsed: boolean) {
+  // An open detail holds the panel open, so Hide closes it too.
+  if (collapsed) {
+    store.clearClassInfoStack();
+  }
   setPanelCollapsed(collapsed);
-  void nextTick(() => {
-    panelEl.value
-      ?.querySelector<HTMLElement>(collapsed ? ".panel-rail" : ".panel-hide")
-      ?.focus();
-  });
 }
 // A program added while folded (from the palette) would change nothing
 // visible, so the panel unfolds to show it.
@@ -372,37 +373,7 @@ function focusSearch() {
 /* Folded: a full-height strip, one target, so the panel reopens from
    anywhere along its edge. */
 .progress-panel.is-collapsed {
-  width: 40px;
-}
-.panel-rail {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border: none;
-  background: none;
-  color: var(--base-ink-2);
-  font: var(--text-small);
-  cursor: pointer;
-}
-.panel-rail:hover {
-  background: var(--base-surface-2);
-  color: var(--base-ink);
-}
-.panel-rail:active {
-  background: var(--base-control-active);
-}
-.panel-rail:focus-visible {
-  outline: none;
-  box-shadow: var(--base-focus-ring-inset);
-}
-.rail-label {
-  writing-mode: vertical-rl;
-}
-.progress-panel:not(.panel-right) .rail-label {
-  transform: rotate(180deg);
+  width: var(--panel-rail-width);
 }
 
 /* Settings' panel-side choice: DOM order stays panel-then-main (the
