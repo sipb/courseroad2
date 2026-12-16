@@ -6,11 +6,26 @@
       'panel-right': store.panelSide === 'right',
       'is-mobile': isMobile,
       'pane-hidden': isMobile && mobileView === 'plan',
+      'is-collapsed': railShown,
     }"
   >
+    <!-- Folded on desktop: a rail that reopens the panel. A class detail
+         lives in the panel, so opening one unfolds it until it closes. -->
+    <button
+      v-if="railShown"
+      type="button"
+      class="panel-rail"
+      aria-label="Show degree progress"
+      :aria-expanded="false"
+      @click="setPanelCollapsed(false)"
+    >
+      <BaseIcon :name="panelIcon" :size="16" />
+      <span class="rail-label" aria-hidden="true">Progress</span>
+    </button>
+    <!-- v-show, not v-if: folding keeps the tree's expanded branches. -->
     <!-- The stack holds the audit and the detail that covers it; the
          footer stays outside so it is never covered. -->
-    <div class="panel-stack">
+    <div v-show="!railShown" class="panel-stack">
       <!-- inert needs Chrome 102, Safari 15.5, Firefox 112. Older browsers
            ignore it: the covered rows stay reachable by Tab, and nothing
            changes visually. Below 860px the detail is a sheet, so the
@@ -25,7 +40,11 @@
            the detail and loses its scroll position. -->
       <ClassDetail v-if="detailOpen && !isMobile" class="panel-detail" />
     </div>
-    <div class="progress-foot" data-cy="unofficialWarning">
+    <div
+      v-show="!railShown"
+      class="progress-foot"
+      data-cy="unofficialWarning"
+    >
       <span class="foot-line">
         Unofficial tool. Confirm with the
         <BaseLink href="https://student.mit.edu/cgi-bin/shrwsdau.sh" external
@@ -72,6 +91,18 @@
           >
         </div>
       </BasePopover>
+      <BaseTooltip v-if="!isMobile" text="Hide progress">
+        <BaseButton
+          variant="ghost"
+          size="xs"
+          icon-only
+          aria-label="Hide degree progress"
+          :aria-expanded="true"
+          @click="setPanelCollapsed(true)"
+        >
+          <BaseIcon :name="panelIcon" :size="14" />
+        </BaseButton>
+      </BaseTooltip>
     </div>
   </aside>
 
@@ -180,6 +211,7 @@ import BaseButton from "../../../design/components/BaseButton.vue";
 import BaseLink from "../../../design/components/BaseLink.vue";
 import BaseIcon from "../../../design/components/BaseIcon.vue";
 import BasePopover from "../../../design/components/BasePopover.vue";
+import BaseTooltip from "../../../design/components/BaseTooltip.vue";
 import { useIsMobile } from "../../../composables/useIsMobile";
 import { useCatalogState, useSubjectsQuery } from "../../../queries/catalog";
 import { flatten } from "../../../lib/types";
@@ -190,6 +222,10 @@ import {
 import { choosingYear } from "../../../stores/onboarding";
 import { requestPalette } from "../../../stores/palette";
 import { useAuthStore } from "../../../stores/auth";
+import {
+  panelCollapsed,
+  setPanelCollapsed,
+} from "../../../stores/panelCollapsed";
 import { useCourseDataStore } from "../../../stores/courseData";
 
 definePage({
@@ -220,6 +256,13 @@ function closeDetail() {
 const roads = computed(() => store.roads);
 const activeRoad = computed(() => store.activeRoad);
 const detailOpen = computed(() => store.classInfoStack.length > 0);
+/** Phones show the panel as its own pane, so the fold is desktop only. */
+const railShown = computed(
+  () => panelCollapsed.value && !isMobile.value && !detailOpen.value,
+);
+const panelIcon = computed(() =>
+  panelSide.value === "right" ? "panelRight" : "panelLeft",
+);
 // True while the active road is a blank placeholder awaiting its first
 // fetch (see auth.retrieveRoad), so it reads as loading rather than empty.
 const roadLoading = computed(() =>
@@ -296,6 +339,39 @@ function focusSearch() {
   flex-direction: column;
   overflow: hidden;
 }
+/* Folded: a full-height strip, one target, so the panel reopens from
+   anywhere along its edge. */
+.progress-panel.is-collapsed {
+  width: 40px;
+}
+.panel-rail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border: none;
+  background: none;
+  color: var(--base-ink-2);
+  font: var(--text-small);
+  cursor: pointer;
+}
+.panel-rail:hover {
+  background: var(--base-surface-2);
+  color: var(--base-ink);
+}
+.panel-rail:focus-visible {
+  outline: none;
+  box-shadow: var(--base-focus-ring-inset);
+}
+.rail-label {
+  writing-mode: vertical-rl;
+}
+.progress-panel:not(.panel-right) .rail-label {
+  transform: rotate(180deg);
+}
+
 /* Settings' panel-side choice: DOM order stays panel-then-main (the
    default, left-side layout); "right" just reorders and re-sides the
    border. */
