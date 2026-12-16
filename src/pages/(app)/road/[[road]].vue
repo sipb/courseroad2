@@ -41,11 +41,7 @@
            the detail and loses its scroll position. -->
       <ClassDetail v-if="detailOpen && !isMobile" class="panel-detail" />
     </div>
-    <div
-      v-show="!railShown"
-      class="progress-foot"
-      data-cy="unofficialWarning"
-    >
+    <div v-show="!railShown" class="progress-foot" data-cy="unofficialWarning">
       <span class="foot-line">
         Unofficial tool. Confirm with the
         <BaseLink href="https://student.mit.edu/cgi-bin/shrwsdau.sh" external
@@ -283,10 +279,11 @@ function toggleFold(collapsed: boolean) {
 // A program added while folded (from the palette) would change nothing
 // visible, so the panel unfolds to show it.
 watch(
-  () => [
-    activeRoad.value,
-    roads.value[activeRoad.value]?.contents.coursesOfStudy.length ?? 0,
-  ] as const,
+  () =>
+    [
+      activeRoad.value,
+      roads.value[activeRoad.value]?.contents.coursesOfStudy.length ?? 0,
+    ] as const,
   ([road, count], [prevRoad, prevCount]) => {
     if (road === prevRoad && count > prevCount && panelCollapsed.value) {
       setPanelCollapsed(false);
