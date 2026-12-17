@@ -160,6 +160,13 @@ export const useAuthStore = defineStore("auth", {
     },
 
     loginUser() {
+      // Logging in counts as consent; granted after the redirect, the
+      // unsaved road would already be gone.
+      if (this.cookiesAllowed === undefined) {
+        this.grantStorageConsent();
+      }
+      // A debounced save would die with the page.
+      this.flushPendingSaves();
       window.location.href = fireroad.loginUrl(import.meta.env.VITE_URL);
       writeValue(STORAGE_KEYS.hasLoggedIn, "true");
     },
@@ -602,6 +609,14 @@ export const useAuthStore = defineStore("auth", {
           // Nothing was saved: keep the dates, and the temporary id.
           return Promise.resolve({ oldid, newid: oldid, state: "same" });
         }
+        if (
+          (response.data.result === "conflict" ||
+            response.data.result === "update_local") &&
+          !(oldid in store.roads)
+        ) {
+          // Deleted mid-save: the cloud copy must not bring it back.
+          return Promise.resolve({ oldid, newid: oldid, state: "same" });
+        }
         if (response.data.result === "conflict") {
           const conflictInfo: ConflictInfo = {
             id: oldid,
@@ -701,7 +716,9 @@ export const useAuthStore = defineStore("auth", {
           savesInFlight.delete(roadID);
           const queued = savesAfterFlight.get(roadID);
           savesAfterFlight.delete(roadID);
-          if (queued !== undefined && !this.conflictDialog) {
+          const inConflict =
+            this.conflictDialog && this.conflictInfo?.id === roadID;
+          if (queued !== undefined && !inConflict) {
             // Edits made while that save was out. During a conflict the
             // dialog's choice saves (or replaces) the road instead.
             this.saveRemote(roadID, queued);
@@ -716,6 +733,10 @@ export const useAuthStore = defineStore("auth", {
       this.currentlySaving = true;
       writeValue(STORAGE_KEYS.newRoads, this.getNewRoadData());
       for (const roadID in store.roads) {
+        if (!roadID.includes("$")) {
+          // Anchored to FireRoad's date (downloadedAfter); this clock may lag.
+          continue;
+        }
         store.setRoadProp({
           id: roadID,
           prop: "downloaded",
@@ -772,6 +793,11 @@ export const useAuthStore = defineStore("auth", {
       if (this.conflictInfo === undefined) {
         return;
       }
+      if (!(roadID in useCourseDataStore().roads)) {
+        // Deleted while the dialog was open.
+        this.resolveConflict();
+        return;
+      }
       const remoteRoad = {
         name: this.conflictInfo.other_name,
         agent: this.conflictInfo.other_agent,
@@ -789,8 +815,10 @@ export const useAuthStore = defineStore("auth", {
       this.resolveConflict();
     },
 
-    deleteRoad(roadID: string) {
+    deleteRoad(requestedID: string) {
       const store = useCourseDataStore();
+      // Undo and redo may pass a temporary key the first save renamed.
+      const roadID = store.liveRoadKey(requestedID);
       if (store.activeRoad === roadID) {
         const roadIndex = Object.keys(store.roads).indexOf(roadID);
         const withoutRoad = Object.keys(store.roads)

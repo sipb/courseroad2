@@ -237,7 +237,9 @@ function onMenuClosed() {
   setTimeout(() => startRename(roadId), 0);
 }
 
-function startRename(roadId: string) {
+function startRename(requestedId: string) {
+  // A new road's first save can rename its temporary key meanwhile.
+  const roadId = store.liveRoadKey(requestedId);
   const road = store.roads[roadId];
   if (road === undefined) {
     return;
@@ -266,10 +268,11 @@ watch(roadIds, (now, before) => {
 });
 
 async function commitRename() {
-  const roadId = renamingId.value;
-  if (roadId === null) {
+  if (renamingId.value === null) {
     return;
   }
+  // The first autosave can move a new road to its server id meanwhile.
+  const roadId = store.liveRoadKey(renamingId.value);
   renamingId.value = null;
   const road = store.roads[roadId];
   if (road === undefined) {

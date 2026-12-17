@@ -167,8 +167,9 @@ describe("deleting a road that has not loaded", () => {
     expect(store.roads["100"]).toBeUndefined();
 
     history.undo();
+    // Back under a temporary key (FireRoad deleted 100), found by its alias.
     expect(
-      store.roads["100"].contents.selectedSubjects
+      store.roads[store.liveRoadKey("100")].contents.selectedSubjects
         .flat()
         .map((s) => s.subject_id),
     ).toEqual(["6.1010"]);

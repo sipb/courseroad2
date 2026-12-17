@@ -452,3 +452,36 @@ describe("reconcileManualProgress", () => {
     );
   });
 });
+
+describe("progressOverrides from a legacy export or the server", () => {
+  // The legacy export writes `progressOverrides: []`; a count set on an
+  // array is dropped by JSON.stringify.
+  it("parseRoadFile turns an array into a map and keeps only string programs", () => {
+    const text = JSON.stringify({
+      coursesOfStudy: ["girs", 7],
+      selectedSubjects: [],
+      progressOverrides: [],
+    });
+    const parsed = parseRoadFile(text, catalog);
+    expect(Array.isArray(parsed.progressOverrides)).toBe(false);
+    parsed.progressOverrides["req-x"] = 2;
+    expect(JSON.stringify(parsed.progressOverrides)).toBe('{"req-x":2}');
+    expect(parsed.coursesOfStudy).toEqual(["girs"]);
+  });
+
+  it("sanitizeRoad turns an array into a map", () => {
+    const road = {
+      downloaded: "x",
+      changed: "x",
+      name: "Test",
+      agent: "",
+      contents: {
+        coursesOfStudy: ["girs"],
+        selectedSubjects: [],
+        progressOverrides: [],
+      },
+    } as unknown as Road;
+    sanitizeRoad(road);
+    expect(Array.isArray(road.contents.progressOverrides)).toBe(false);
+  });
+});

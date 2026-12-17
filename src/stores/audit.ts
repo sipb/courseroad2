@@ -149,18 +149,26 @@ export const useAuditStore = defineStore("audit", {
      */
     updateFulfillment(fulfillmentNeeded: string) {
       const store = useCourseDataStore();
-      if (this.updatingFulfillment || fulfillmentNeeded === "none") {
+      if (fulfillmentNeeded === "none") {
+        return;
+      }
+      const hold = () => {
+        this.pendingFulfillment =
+          this.pendingFulfillment === null ||
+          this.pendingFulfillment === fulfillmentNeeded
+            ? fulfillmentNeeded
+            : "all";
+      };
+      if (this.updatingFulfillment) {
+        // A second edit in the same tick: replay it once this batch is out.
+        hold();
         return;
       }
       const activeRoad = store.roads[store.activeRoad];
       if (activeRoad === undefined) {
         // Roads not hydrated yet (boot), or between a delete and the next
         // switch: hold the request for replay.
-        this.pendingFulfillment =
-          this.pendingFulfillment === null ||
-          this.pendingFulfillment === fulfillmentNeeded
-            ? fulfillmentNeeded
-            : "all";
+        hold();
         return;
       }
       this.pendingFulfillment = null;
@@ -196,6 +204,7 @@ export const useAuditStore = defineStore("audit", {
       // Release once this batch has been dispatched.
       void Promise.resolve().then(() => {
         this.updatingFulfillment = false;
+        this.flushPendingFulfillment();
       });
       // A road change invalidates the what-if preview too.
       if (this.previewProgram !== null) {

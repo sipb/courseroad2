@@ -6,12 +6,12 @@ import {
   isCacheReady,
 } from "@pinia/colada-plugin-cache-persister";
 import { PiniaColadaRetry } from "@pinia/colada-plugin-retry";
-import { get, set } from "idb-keyval";
 import { DataLoaderPlugin } from "vue-router/experimental";
 
 import { router } from "./router.ts";
 import App from "./App.vue";
 import { QUERY_CACHE_KEY, prefetchCatalog } from "./queries/catalog";
+import { queryCacheStorage } from "./queries/cacheStorage";
 
 import "./css/fonts.css";
 import "./design/tokens.css";
@@ -59,10 +59,7 @@ app.use(PiniaColada, {
     // several MB, more than localStorage should carry.
     PiniaColadaCachePersister({
       key: QUERY_CACHE_KEY,
-      storage: {
-        getItem: async (key) => (await get<string>(key)) ?? null,
-        setItem: set,
-      },
+      storage: queryCacheStorage,
     }),
     // Plain GETs against FireRoad; worth a few retries with backoff
     // before surfacing an error.

@@ -21,6 +21,8 @@ import {
   onRoadChange,
   useCourseDataStore,
 } from "../../../src/stores/courseData";
+import { history } from "../../../src/stores/history";
+import { createRoad, deleteRoadWithUndo } from "../../../src/stores/roadOps";
 
 const emptyContents = () => ({
   coursesOfStudy: ["girs"],
@@ -79,6 +81,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.useFakeTimers();
   mocks.syncRoad.mockReset();
+  mocks.deleteRoad.mockClear();
   useAuthStore().loggedIn = true;
 });
 
@@ -271,5 +274,181 @@ describe("removing with a stale index", () => {
     const bucket = store.roads["42"].contents.selectedSubjects[1];
     store.removeClass({ classInfo: bucket[1], classIndex: 0 });
     expect(bucket.map((s) => s.subject_id)).toEqual(["6.1010"]);
+  });
+});
+
+describe("undoing a new road after its first save", () => {
+  it("removes the road under its server id, locally and on FireRoad", async () => {
+    history.clear();
+    const store = useCourseDataStore();
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 123, result: "update_remote" },
+    });
+    createRoad();
+    await vi.advanceTimersByTimeAsync(600);
+    expect("123" in store.roads).toBe(true);
+
+    history.undo();
+
+    expect("123" in store.roads).toBe(false);
+    expect(mocks.deleteRoad).toHaveBeenCalledWith("123");
+  });
+});
+
+describe("undoing the delete of a saved road", () => {
+  it("creates it again on FireRoad instead of syncing the deleted id", async () => {
+    history.clear();
+    seedRoad("42");
+    const store = useCourseDataStore();
+    const auth = useAuthStore();
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 77, result: "update_remote" },
+    });
+
+    await deleteRoadWithUndo("42");
+    expect(mocks.deleteRoad).toHaveBeenCalledWith("42");
+    history.undo();
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(1);
+    expect(mocks.syncRoad.mock.calls[0][0].id).toBeUndefined();
+    expect("77" in store.roads).toBe(true);
+    expect(auth.newRoads).toEqual([]);
+
+    // Redo deletes the recreated road.
+    history.redo();
+    expect("77" in store.roads).toBe(false);
+    expect(mocks.deleteRoad).toHaveBeenLastCalledWith("77");
+  });
+});
+
+describe("a save answer for a road deleted meanwhile", () => {
+  for (const result of ["update_local", "conflict"] as const) {
+    it(`does not bring the road back on ${result}`, async () => {
+      seedRoad("42");
+      const store = useCourseDataStore();
+      const auth = useAuthStore();
+      let resolve!: (v: unknown) => void;
+      mocks.syncRoad.mockResolvedValue({
+        status: 200,
+        data: { success: true, id: 42, result: "update_remote" },
+      });
+      mocks.syncRoad.mockImplementationOnce(
+        () => new Promise((r) => (resolve = r)),
+      );
+      addSubject("6.1010");
+      await vi.advanceTimersByTimeAsync(600);
+      auth.deleteRoad("42");
+      resolve({
+        status: 200,
+        data: {
+          success: true,
+          id: 42,
+          result,
+          changed: "2026-08-02T00:00:00.000Z",
+          name: "Road",
+          contents: emptyContents(),
+          other_name: "Road",
+          other_agent: "x",
+          other_date: "2026-08-02T00:00:00.000Z",
+          other_contents: emptyContents(),
+        },
+      });
+      await vi.advanceTimersByTimeAsync(600);
+
+      expect("42" in store.roads).toBe(false);
+      expect(auth.conflictDialog).toBe(false);
+      expect(mocks.syncRoad).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("keeping the cloud copy of a deleted road does not restore it", () => {
+    const store = useCourseDataStore();
+    const auth = useAuthStore();
+    auth.startConflict({
+      id: "42",
+      other_name: "Road",
+      other_agent: "x",
+      other_date: "2026-08-02T00:00:00.000Z",
+      other_contents: emptyContents(),
+    } as never);
+    auth.updateLocal("42");
+    expect("42" in store.roads).toBe(false);
+  });
+});
+
+describe("a conflict on one road", () => {
+  it("does not drop another road's queued save", async () => {
+    seedRoad("7");
+    seedRoad("8");
+    const auth = useAuthStore();
+    auth.startConflict({ id: "7" } as never);
+
+    const finishFirst = deferredSync();
+    addSubject("6.1010"); // on 8, the active road
+    await vi.advanceTimersByTimeAsync(600);
+    addSubject("18.01");
+    await vi.advanceTimersByTimeAsync(600); // queued behind the first
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 8, result: "update_remote" },
+    });
+    finishFirst(8);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(mocks.syncRoad.mock.calls[1][0].contents)).toContain(
+      "18.01",
+    );
+  });
+});
+
+describe("redoing a manual count after the road object was replaced", () => {
+  it("writes the count to both maps on the live road", () => {
+    history.clear();
+    seedRoad("42");
+    const store = useCourseDataStore();
+    store.updateProgress({ listID: "req-x", progress: 3 });
+    // As update_local or a retrieval would: a new object, count cleared.
+    const replaced = JSON.parse(JSON.stringify(store.roads["42"]));
+    replaced.contents.progressOverrides = {};
+    replaced.contents.progressAssertions = {};
+    store.setRoad({ id: "42", road: replaced, ignoreSet: true });
+
+    history.undo();
+    history.redo();
+
+    const contents = store.roads["42"].contents;
+    expect(contents.progressAssertions["req-x"]).toEqual({ override: 3 });
+    expect(contents.progressOverrides["req-x"]).toBe(3);
+  });
+});
+
+describe("undoing a delete twice", () => {
+  // The second restore reuses a temporary key whose alias still points at
+  // the server id the first restore was saved under.
+  it("redo deletes the road the second undo restored", async () => {
+    history.clear();
+    const store = useCourseDataStore();
+    store.roads = {};
+    seedRoad("42");
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 77, result: "update_remote" },
+    });
+
+    await deleteRoadWithUndo("42");
+    history.undo();
+    await vi.advanceTimersByTimeAsync(600); // saved as 77
+    history.redo();
+    history.undo();
+    const restored = Object.keys(store.roads);
+    expect(restored).toHaveLength(1);
+    expect(store.liveRoadKey("42")).toBe(restored[0]);
+
+    history.redo();
+    expect(Object.keys(store.roads)).toEqual([]);
   });
 });

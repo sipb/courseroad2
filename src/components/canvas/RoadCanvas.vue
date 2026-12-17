@@ -161,6 +161,8 @@
           class="year-pick"
           :data-cy="`pickYear${year}`"
           :aria-label="yearPickLabel(year)"
+          :loading="year === 0 && !store.subjectsLoaded && !catalogFailed"
+          :disabled="year === 0 && !store.subjectsLoaded"
           @click="chooseYear(year)"
         >
           That's me
@@ -239,6 +241,7 @@ import {
   setTermsCollapsed,
 } from "../../stores/collapsedTerms";
 import { useCourseDataStore } from "../../stores/courseData";
+import { useCatalogState } from "../../queries/catalog";
 import {
   chooseYear,
   choosingYear,
@@ -255,6 +258,8 @@ const emit = defineEmits<{
 }>();
 
 const store = useCourseDataStore();
+// A failed catalog load has its own retry above the canvas; the pick waits.
+const { failed: catalogFailed } = useCatalogState();
 const isTouch = useTouchDevice();
 
 const settingsOpen = ref(false);

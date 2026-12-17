@@ -17,7 +17,10 @@ import { flatten, subjectByOldId } from "./types";
 import { isCustomColor } from "./colors";
 import { formatFireroadDate } from "./dates";
 import { NUM_SEMESTERS } from "./offering";
-import { cleanProgressAssertions } from "./persistedStore";
+import {
+  cleanPrimitiveRecord,
+  cleanProgressAssertions,
+} from "./persistedStore";
 
 export const DEFAULT_ROAD_ID = "$defaultroad$";
 export const DEFAULT_ROAD_NAME = "My First Road";
@@ -139,10 +142,17 @@ export function sanitizeRoad(road: Road): Road {
   const newss = flatSubjects.map(normalizeIncomingSubject);
   // convert selected subjects to more convenient format
   road.contents.selectedSubjects = getSimpleSelectedSubjects(newss);
-  if (road.contents.progressOverrides === undefined) {
-    road.contents.progressOverrides = {};
-  }
-  if (road.contents.progressAssertions === undefined) {
+  // A legacy `[]` loses every count set on it when stringified.
+  road.contents.progressOverrides = cleanPrimitiveRecord<number>(
+    road.contents.progressOverrides,
+    "number",
+  );
+  const assertions: unknown = road.contents.progressAssertions;
+  if (
+    typeof assertions !== "object" ||
+    assertions === null ||
+    Array.isArray(assertions)
+  ) {
     road.contents.progressAssertions = {};
   }
   return road;
@@ -240,9 +250,6 @@ export function parseRoadFile(
   if (!Array.isArray(obj.selectedSubjects)) {
     throw new RoadImportError("missing selectedSubjects");
   }
-  if (obj.progressOverrides === undefined) {
-    obj.progressOverrides = {};
-  }
   // legacy `id` field issue
   const newss = obj.selectedSubjects.map(normalizeIncomingSubject);
 
@@ -293,9 +300,15 @@ export function parseRoadFile(
     .filter((s): s is SelectedSubject => s !== undefined);
 
   return {
-    coursesOfStudy: obj.coursesOfStudy ?? ["girs"],
+    coursesOfStudy: Array.isArray(obj.coursesOfStudy)
+      ? obj.coursesOfStudy.filter((c): c is string => typeof c === "string")
+      : ["girs"],
     selectedSubjects: getSimpleSelectedSubjects(ss),
-    progressOverrides: obj.progressOverrides as Record<string, number>,
+    // The legacy export writes `[]`, on which a count is dropped when saved.
+    progressOverrides: cleanPrimitiveRecord<number>(
+      obj.progressOverrides,
+      "number",
+    ),
     progressAssertions: cleanProgressAssertions(obj.progressAssertions),
     droppedSubjects,
   };

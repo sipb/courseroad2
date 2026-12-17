@@ -12,6 +12,7 @@ import { STORAGE_KEYS, writeValue } from "../lib/appStorage";
 import { seedSelectedSubjects } from "../lib/onboarding";
 import { YEAR_OPTIONS } from "../lib/offering";
 import { DEFAULT_ROAD_NAME, newRoad } from "../lib/roads";
+import type { Road } from "../lib/types";
 import { useAuthStore } from "./auth";
 import { useCourseDataStore } from "./courseData";
 import { panelCollapsed } from "./panelCollapsed";
@@ -26,30 +27,27 @@ export function startChoosingYear(): void {
 
 /** The visitor's row: `year` is 0-based (0 is freshman). */
 export function chooseYear(year: number): void {
+  const store = useCourseDataStore();
+  if (year === 0 && !store.subjectsLoaded) {
+    // The seed is looked up in the catalog; the button waits for it too.
+    return;
+  }
   useAuthStore().changeSemester(year);
-  if (year === 0) {
-    const store = useCourseDataStore();
-    // Seed the active (default) road in place so we don't fork a road.
-    const id = store.activeRoad;
-    const current = store.roads[id];
-    store.setRoad({
-      id,
-      road: newRoad(
-        current?.name ?? DEFAULT_ROAD_NAME,
-        current?.contents.coursesOfStudy ?? ["girs"],
-        seedSelectedSubjects(0, store.catalog),
-      ),
-      ignoreSet: false,
-    });
-    history.clear();
+  const current = store.roads[store.activeRoad];
+  const noClasses =
+    current === undefined ||
+    current.contents.selectedSubjects.every((term) => term.length === 0);
+  if (year === 0 && noClasses) {
+    seedFreshmanRoad();
     toast.ok(
       "Starting plan added",
       "Freshman GIRs are in place. Move or swap them as you like.",
     );
   } else {
+    // A road that already has classes keeps them: no seed.
     // Named where the button is: on a phone the audit is the Progress tab
     // (the shell's 860px breakpoint), otherwise the side panel.
-    const side = useCourseDataStore().panelSide;
+    const side = store.panelSide;
     const where =
       window.innerWidth < 860
         ? "under Progress"
@@ -62,6 +60,33 @@ export function chooseYear(year: number): void {
     );
   }
   finish();
+}
+
+/** Lay the freshman GIRs into the active road in place, as one undo step. */
+function seedFreshmanRoad(): void {
+  const store = useCourseDataStore();
+  const id = store.activeRoad;
+  const current = store.roads[id];
+  const prior: Road | undefined =
+    current === undefined ? undefined : JSON.parse(JSON.stringify(current));
+  const seeded = () =>
+    newRoad(
+      prior?.name ?? DEFAULT_ROAD_NAME,
+      prior?.contents.coursesOfStudy ?? ["girs"],
+      seedSelectedSubjects(0, store.catalog),
+    );
+  // The first save can move the road to a server id; follow it.
+  const put = (road: Road) =>
+    store.setRoad({ id: store.liveRoadKey(id), road, ignoreSet: false });
+  put(seeded());
+  if (prior !== undefined) {
+    history.record(
+      "Added freshman GIRs",
+      () => put(JSON.parse(JSON.stringify(prior))),
+      () => put(seeded()),
+      id,
+    );
+  }
 }
 
 export function skipChoosingYear(): void {

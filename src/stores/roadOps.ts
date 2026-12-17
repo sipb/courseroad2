@@ -27,8 +27,19 @@ export function addRoad(
 ): string {
   const store = useCourseDataStore();
   const auth = useAuthStore();
-  // First free "$n$": the newRoads length alone reissues a live id after
-  // a delete-then-create.
+  const tempRoadID = nextTempRoadID();
+  const road = newRoad(roadName, cos, ss, overrides, assertions);
+  store.setRoad({ id: tempRoadID, road, ignoreSet: false });
+  store.setActiveRoad(tempRoadID);
+  auth.newRoads.push(tempRoadID);
+  return tempRoadID;
+}
+
+/** First free "$n$": the newRoads length alone reissues a live id after a
+ *  delete-then-create. */
+function nextTempRoadID(): string {
+  const store = useCourseDataStore();
+  const auth = useAuthStore();
   let tempNumber = auth.newRoads.length;
   while (
     "$" + tempNumber + "$" in store.roads ||
@@ -36,12 +47,7 @@ export function addRoad(
   ) {
     tempNumber++;
   }
-  const tempRoadID = "$" + tempNumber + "$";
-  const road = newRoad(roadName, cos, ss, overrides, assertions);
-  store.setRoad({ id: tempRoadID, road, ignoreSet: false });
-  store.setActiveRoad(tempRoadID);
-  auth.newRoads.push(tempRoadID);
-  return tempRoadID;
+  return "$" + tempNumber + "$";
 }
 
 export function createRoad(): void {
@@ -162,14 +168,20 @@ export async function deleteRoadWithUndo(roadID: string): Promise<void> {
   const name = road.name;
   const snapshot: Road = JSON.parse(JSON.stringify(road));
   const restore = () => {
+    // FireRoad already deleted a saved road: it returns under a temporary
+    // key to be created again, aliased so older history still finds it.
+    const id = roadID.includes("$") ? roadID : nextTempRoadID();
+    if (id !== roadID) {
+      store.aliasRoadKey(roadID, id);
+    }
     store.setRoad({
-      id: roadID,
+      id,
       road: JSON.parse(JSON.stringify(snapshot)),
       ignoreSet: false,
     });
-    store.setActiveRoad(roadID);
-    if (roadID.includes("$") && !auth.newRoads.includes(roadID)) {
-      auth.newRoads.push(roadID);
+    store.setActiveRoad(id);
+    if (!auth.newRoads.includes(id)) {
+      auth.newRoads.push(id);
     }
   };
   auth.deleteRoad(roadID);

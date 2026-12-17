@@ -117,7 +117,7 @@ export function parsePersistedBlob(
 }
 
 /** Record with values of one primitive type; other entries are dropped. */
-function cleanPrimitiveRecord<T extends number | string | boolean>(
+export function cleanPrimitiveRecord<T extends number | string | boolean>(
   value: unknown,
   type: "number" | "string" | "boolean",
 ): Record<string, T> {

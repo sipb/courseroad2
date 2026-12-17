@@ -209,3 +209,33 @@ describe("program official URLs", () => {
     });
   });
 });
+
+describe("two road changes in one tick", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.getProgress.mockReset();
+  });
+
+  it("sends a request with the contents after the second change", async () => {
+    const store = useCourseDataStore();
+    const audit = useAuditStore();
+    // The real client stringifies the body when the request is made.
+    const sent: string[] = [];
+    mocks.getProgress.mockImplementation((_req: string, body: unknown) => {
+      sent.push(JSON.stringify(body));
+      return Promise.resolve({ data: { fulfilled: false } });
+    });
+    store.roads = { $0$: newRoad("Mine", ["girs"]) };
+    store.activeRoad = "$0$";
+    const contents = store.roads.$0$.contents;
+
+    contents.progressOverrides["req-x"] = 3;
+    audit.updateFulfillment("all");
+    contents.progressAssertions["req-x"] = { override: 3 };
+    audit.updateFulfillment("all");
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(sent.at(-1)).toContain('"override":3');
+  });
+});

@@ -84,10 +84,15 @@ export function onRoadChange(subscriber: RoadChangeSubscriber): () => void {
  */
 const roadIdAlias = new Map<string, string>();
 
-/** Follow the alias chain to a road's renamed-to key (cycle-guarded). */
-function followAlias(id: string): string {
+/** Follow renames to a road's live key (cycle-guarded). Stops at the
+ *  first live key: a reused temporary key keeps its old alias. */
+function followAlias(id: string, isLive: (key: string) => boolean): string {
   let current = id;
-  for (let hops = 0; hops < 32 && roadIdAlias.has(current); hops++) {
+  for (
+    let hops = 0;
+    hops < 32 && !isLive(current) && roadIdAlias.has(current);
+    hops++
+  ) {
     current = roadIdAlias.get(current)!;
   }
   return current;
@@ -193,7 +198,7 @@ export const useCourseDataStore = defineStore("courseData", {
      * alias chain, so a reused temp key like "$0$" is never misdirected.
      */
     liveRoadKey(id: string): string {
-      return id in this.roads ? id : followAlias(id);
+      return followAlias(id, (key) => key in this.roads);
     },
 
     /** Core of every `*Raw` edit: skips a road that is gone, then stamps and
@@ -743,6 +748,11 @@ export const useCourseDataStore = defineStore("courseData", {
       );
     },
 
+    /** Point history captured under `oldid` at the road now at `newid`. */
+    aliasRoadKey(oldid: string, newid: string) {
+      roadIdAlias.set(oldid, newid);
+    },
+
     resetID({ oldid, newid }: { oldid: string; newid: string | number }) {
       newid = newid.toString();
       if (!(oldid in this.roads)) {
@@ -912,7 +922,12 @@ export const useCourseDataStore = defineStore("courseData", {
         assertion: ProgressAssertion | undefined,
         count: number | undefined,
       ) => {
-        if (road.contents.progressOverrides[listID] !== count) {
+        // The live road: a retrieval or update_local replaces the object.
+        const live = this.roads[this.liveRoadKey(roadID)];
+        if (live === undefined) {
+          return;
+        }
+        if (live.contents.progressOverrides[listID] !== count) {
           this.setProgressOverrideRaw(roadID, listID, count);
         }
         this.setProgressAssertionRaw(roadID, listID, assertion);
