@@ -221,6 +221,7 @@ import {
   placementEligibility,
   placementStatus,
   semesterCalendarYearShort,
+  semesterType,
   termYearLabel,
   type PlacementStatus,
 } from "../../lib/offering";
@@ -230,11 +231,7 @@ import {
   type SelectedSubject,
   type Subject,
 } from "../../lib/types";
-import {
-  configureDrag,
-  dragState,
-  type DragSource,
-} from "../../stores/dragdrop";
+import { configureDrag, type DragSource } from "../../stores/dragdrop";
 import { clearHighlight, highlightSubject } from "../../stores/highlight";
 import {
   expandTerm,
@@ -374,11 +371,11 @@ const eligibleMoveTargets = computed<number[]>(() => {
     return [];
   }
   const buckets: number[] = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < NUM_SEMESTERS; i++) {
     if (i === moveSource.value.semester) {
       continue;
     }
-    if (store.hideIAP && i !== 0 && (i - 1) % 3 === 1) {
+    if (store.hideIAP && semesterType(i) === "IAP") {
       continue;
     }
     buckets.push(i);
@@ -656,8 +653,6 @@ onBeforeUnmount(() => {
     clearHighlight();
   }
 });
-
-void dragState;
 </script>
 
 <style scoped>

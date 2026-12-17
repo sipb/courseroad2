@@ -5,6 +5,7 @@
  * recompute) instead of relying on a deep watcher on `roads`.
  */
 
+import { markRaw, toRaw } from "vue";
 import { defineStore } from "pinia";
 import type {
   CatalogView,
@@ -62,9 +63,15 @@ function clone<T>(value: T): T {
 type RoadChangeSubscriber = (event: RoadChangeEvent) => void;
 const roadChangeSubscribers: RoadChangeSubscriber[] = [];
 
-/** Subscribe to road changes (autosave + audit recompute hook). */
-export function onRoadChange(subscriber: RoadChangeSubscriber): void {
+/** Subscribe to road changes (autosave + audit recompute hook). Returns the unsubscribe. */
+export function onRoadChange(subscriber: RoadChangeSubscriber): () => void {
   roadChangeSubscribers.push(subscriber);
+  return () => {
+    const index = roadChangeSubscribers.indexOf(subscriber);
+    if (index >= 0) {
+      roadChangeSubscribers.splice(index, 1);
+    }
+  };
 }
 
 /**
@@ -101,7 +108,6 @@ const getDefaultState = () => {
     genericCourses: [] as Subject[],
     genericIndex: {} as Record<string, number>,
     itemAdding: undefined as Subject | undefined,
-    loggedIn: false,
     // Guarded read: storage can throw here (Safari private mode).
     hideIAP: readRawFlag(STORAGE_KEYS.hideIAP),
     roads: {
@@ -121,12 +127,6 @@ const getDefaultState = () => {
     subjectsIndex: {} as Record<string, number>,
     subjectsInfo: [] as Subject[],
     ignoreRoadChanges: false,
-    // When changes are made to roads, different levels of fulfillment need
-    // to be updated in the audit:
-    //   all: update audit for all programs (e.g. after adding a class)
-    //   {program}: update audit for one program (after adding that program)
-    //   none: no update needed (e.g. after renaming a road)
-    fulfillmentNeeded: "all",
     // road IDs that have not been retrieved from the server yet
     unretrieved: [] as string[],
     subjectsLoaded: false,
@@ -305,7 +305,6 @@ export const useCourseDataStore = defineStore("courseData", {
       }
       this.roads[roadID].contents.coursesOfStudy.push(event);
       this.roads[roadID].changed = formatFireroadDate();
-      this.fulfillmentNeeded = event;
       this.notifyRoadChange({ fulfillment: event, save: true, roadID });
       history.record(
         `Added ${useAuditStore().programTitle(event)}`,
@@ -323,7 +322,6 @@ export const useCourseDataStore = defineStore("courseData", {
       }
       road.contents.coursesOfStudy.push(event);
       road.changed = formatFireroadDate();
-      this.fulfillmentNeeded = event;
       this.notifyRoadChange({ fulfillment: event, save: true, roadID });
     },
 
@@ -339,7 +337,6 @@ export const useCourseDataStore = defineStore("courseData", {
       }
       road.contents.coursesOfStudy.splice(reqIndex, 1);
       road.changed = formatFireroadDate();
-      this.fulfillmentNeeded = "none";
       this.notifyRoadChange({ fulfillment: "none", save: true, roadID });
     },
 
@@ -378,20 +375,7 @@ export const useCourseDataStore = defineStore("courseData", {
       this.notifyRoadChange({ fulfillment: "all", save: false });
     },
 
-    dragStartClass(event: {
-      classInfo?: Subject;
-      basicClass?: { subject_id: string };
-    }) {
-      let classInfo = event.classInfo;
-      if (classInfo === undefined && event.basicClass !== undefined) {
-        if (event.basicClass.subject_id in this.subjectsIndex) {
-          classInfo =
-            this.subjectsInfo[this.subjectsIndex[event.basicClass.subject_id]];
-        } else if (event.basicClass.subject_id in this.genericIndex) {
-          classInfo =
-            this.genericCourses[this.genericIndex[event.basicClass.subject_id]];
-        }
-      }
+    dragStartClass(classInfo: Subject) {
       this.itemAdding = classInfo;
       this.addingFromCard = false;
     },
@@ -699,7 +683,9 @@ export const useCourseDataStore = defineStore("courseData", {
     },
 
     parseGenericCourses() {
-      this.genericCourses = parseGenericCourses(this.subjectsInfo as Subject[]);
+      this.genericCourses = markRaw(
+        parseGenericCourses(this.subjectsInfo as Subject[]),
+      );
     },
 
     parseGenericIndex() {
@@ -808,7 +794,6 @@ export const useCourseDataStore = defineStore("courseData", {
       // History closures that captured the old key resolve to the new one
       // (see roadIdAlias).
       roadIdAlias.set(oldid, newid);
-      this.fulfillmentNeeded = "none";
       const migrationIndex = this.roadsToMigrate.indexOf(oldid);
       if (migrationIndex >= 0) {
         this.roadsToMigrate.splice(migrationIndex, 1, newid);
@@ -818,10 +803,6 @@ export const useCourseDataStore = defineStore("courseData", {
 
     setActiveRoad(activeRoad: string) {
       this.activeRoad = activeRoad;
-    },
-
-    setLoggedIn(newLoggedIn: boolean) {
-      this.loggedIn = newLoggedIn;
     },
 
     setHideIAP(value: boolean) {
@@ -846,9 +827,6 @@ export const useCourseDataStore = defineStore("courseData", {
         // Deleted before an in-flight save resolved.
         return;
       }
-      if (prop !== "contents") {
-        this.fulfillmentNeeded = "none";
-      }
       (road as unknown as Record<string, unknown>)[prop] = value;
       this.notifyRoadChange({
         fulfillment: prop !== "contents" ? "none" : "all",
@@ -866,9 +844,6 @@ export const useCourseDataStore = defineStore("courseData", {
       road: Road;
       ignoreSet: boolean;
     }) {
-      if (this.activeRoad !== id) {
-        this.fulfillmentNeeded = "none";
-      }
       this.roads[id] = road;
       this.notifyRoadChange({
         fulfillment: this.activeRoad !== id ? "none" : "all",
@@ -901,8 +876,11 @@ export const useCourseDataStore = defineStore("courseData", {
       this.notifyRoadChange({ fulfillment: "none", save: true, roadID: id });
     },
 
+    /** The catalog is read-only and replaced wholesale, so it skips deep
+     *  reactivity: full-catalog scans would otherwise pay a proxy trap and a
+     *  dependency link per field read. */
     setSubjectsInfo(data: Subject[]) {
-      this.subjectsInfo = data;
+      this.subjectsInfo = markRaw(toRaw(data));
     },
 
     setCurrentSemester(sem: number) {
@@ -1012,6 +990,12 @@ export const useCourseDataStore = defineStore("courseData", {
         delete clean.subjectsIndex;
         delete clean.genericCourses;
         delete clean.genericIndex;
+      }
+      for (const key of ["subjectsInfo", "genericCourses"] as const) {
+        const list = clean[key];
+        if (Array.isArray(list)) {
+          clean[key] = markRaw(list);
+        }
       }
       // eslint-disable-next-line no-restricted-syntax
       this.$patch(clean as never);

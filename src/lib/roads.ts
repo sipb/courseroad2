@@ -13,7 +13,7 @@ import type {
   RoadContents,
   SelectedSubject,
 } from "./types";
-import { flatten } from "./types";
+import { flatten, subjectByOldId } from "./types";
 import { isCustomColor } from "./colors";
 import { formatFireroadDate } from "./dates";
 import { NUM_SEMESTERS } from "./offering";
@@ -182,11 +182,8 @@ export function migrateOldSubjects(road: Road, catalog: CatalogView): void {
         catalog.subjectsInfo[subjectIndex].is_historical;
       if (notInCatalog || isHistorical) {
         // Look for subject with old ID
-        const oldSubjects = catalog.subjectsInfo.filter(
-          (subj) => subj.old_id === subject.subject_id,
-        );
-        if (oldSubjects.length > 0) {
-          const oldSubject = oldSubjects[0];
+        const oldSubject = subjectByOldId(catalog, subject.subject_id);
+        if (oldSubject !== undefined) {
           subject.subject_id = oldSubject.subject_id;
           subject.title = oldSubject.title;
           subject.units = oldSubject.total_units;
@@ -268,11 +265,8 @@ export function parseRoadFile(
         subject = catalog.genericCourses[catalog.genericIndex[s.subject_id]];
       }
       if (subject === undefined) {
-        const oldSubjects = catalog.subjectsInfo.filter(
-          (subj) => subj.old_id === s.subject_id,
-        );
-        if (oldSubjects.length > 0) {
-          subject = oldSubjects[0];
+        subject = subjectByOldId(catalog, s.subject_id);
+        if (subject !== undefined) {
           s.subject_id = subject.subject_id;
         }
       }
@@ -351,4 +345,14 @@ export function otherRoadHasName(
     road === roadID ? undefined : roads[road].name.toLowerCase(),
   );
   return otherRoadNames.indexOf(roadName.toLowerCase()) >= 0;
+}
+
+/** An untouched starter road: no subjects placed, only the GIRs program. */
+export function isPristineRoad(road: Road): boolean {
+  const programs = road.contents.coursesOfStudy;
+  return (
+    road.contents.selectedSubjects.every((bucket) => bucket.length === 0) &&
+    programs.length === 1 &&
+    programs[0] === "girs"
+  );
 }

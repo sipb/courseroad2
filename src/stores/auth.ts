@@ -31,6 +31,7 @@ import {
   DEFAULT_ROAD_ID,
   emptySelectedSubjects,
   formatRoadContents,
+  isPristineRoad,
   reconcileManualProgress,
   renumberName,
   sanitizeRoad,
@@ -67,6 +68,15 @@ function isAuthFailure(err: unknown): boolean {
   }
   const status = (err as { response?: { status?: number } }).response?.status;
   return status === 401 || status === 403;
+}
+
+/** Set the current semester and keep it across reloads (with consent). */
+function applySemester(sem: number): void {
+  const courseData = useCourseDataStore();
+  courseData.setCurrentSemester(sem);
+  if (courseData.cookiesAllowed) {
+    persistCurrentSemester(sem);
+  }
 }
 
 /** Road keys with a save in flight. A second save of a road waits for the
@@ -147,7 +157,6 @@ export const useAuthStore = defineStore("auth", {
   actions: {
     setLoggedIn(newLoggedIn: boolean) {
       this.loggedIn = newLoggedIn;
-      useCourseDataStore().setLoggedIn(newLoggedIn);
     },
 
     loginUser() {
@@ -212,11 +221,7 @@ export const useAuthStore = defineStore("auth", {
           verifyResponse.data.current_semester,
         );
         const sem = advanceSavedSemester(saved);
-        const courseData = useCourseDataStore();
-        courseData.setCurrentSemester(sem);
-        if (courseData.cookiesAllowed) {
-          persistCurrentSemester(sem);
-        }
+        applySemester(sem);
         // Write back only a stale value that moved; an ambiguous read stays local.
         if (sem !== saved) {
           fireroad.setSemester(toServerSemester(sem)).catch((err: unknown) => {
@@ -340,12 +345,11 @@ export const useAuthStore = defineStore("auth", {
         // Drop the pre-login placeholder only if still the untouched default, by
         // content (justLoaded flipped earlier); real work migrates in the loop above.
         const defaultRoad = store.roads[DEFAULT_ROAD_ID];
-        const defaultIsPristine =
+        if (
+          fileKeys.length > 0 &&
           defaultRoad !== undefined &&
-          defaultRoad.contents.selectedSubjects.flat().length === 0 &&
-          JSON.stringify(Array.from(defaultRoad.contents.coursesOfStudy)) ===
-            '["girs"]';
-        if (fileKeys.length > 0 && defaultIsPristine) {
+          isPristineRoad(defaultRoad)
+        ) {
           store.deleteRoad(DEFAULT_ROAD_ID);
         }
         if (routeRoadID !== undefined && fileKeys.includes(routeRoadID)) {
@@ -430,7 +434,7 @@ export const useAuthStore = defineStore("auth", {
       }
     },
 
-    attemptLogin(routeRoadID?: string) {
+    attemptLogin() {
       const queryObject = new URLSearchParams(window.location.search);
       const code = queryObject.get("code");
       if (code !== null) {
@@ -450,7 +454,6 @@ export const useAuthStore = defineStore("auth", {
       ) {
         this.loginUser();
       }
-      void routeRoadID;
     },
 
     /** Debounced save entry point. */
@@ -720,15 +723,11 @@ export const useAuthStore = defineStore("auth", {
           // Server-backed road; the cloud copy is authoritative.
           continue;
         }
-        if (roadID === DEFAULT_ROAD_ID) {
-          const defaultContents = store.roads[DEFAULT_ROAD_ID].contents;
-          const pristine =
-            defaultContents.selectedSubjects.flat().length === 0 &&
-            JSON.stringify(Array.from(defaultContents.coursesOfStudy)) ===
-              '["girs"]';
-          if (pristine) {
-            continue;
-          }
+        if (
+          roadID === DEFAULT_ROAD_ID &&
+          isPristineRoad(store.roads[DEFAULT_ROAD_ID])
+        ) {
+          continue;
         }
         if (this.newRoads.indexOf(roadID) === -1) {
           this.newRoads.push(roadID);
@@ -821,25 +820,18 @@ export const useAuthStore = defineStore("auth", {
     },
 
     changeSemester(year: number) {
-      const store = useCourseDataStore();
       const sem = semesterForYear(year);
       fireroad
         .setSemester(toServerSemester(sem))
         .then((res) => {
           if (res.status === 200 && res.data.success) {
-            store.setCurrentSemester(sem);
-            if (store.cookiesAllowed) {
-              persistCurrentSemester(sem);
-            }
+            applySemester(sem);
           }
         })
         .catch((err) => {
-          if ((err as Error).message === "No auth information") {
+          if (err instanceof NoAuthError) {
             // Logged out: the local copy is the only one.
-            store.setCurrentSemester(sem);
-            if (store.cookiesAllowed) {
-              persistCurrentSemester(sem);
-            }
+            applySemester(sem);
           } else {
             // Logged in but the request failed (offline, a 500).
             console.error("Semester change failed:", err);

@@ -217,12 +217,11 @@ function navigateMode(mode: "plan" | "explore") {
 }
 
 /* Road-change orchestration */
-onRoadChange((event) => {
+const stopRoadChange = onRoadChange((event) => {
   auth.justLoaded = false;
   if (store.activeRoad !== "") {
     auditStore.updateFulfillment(event.fulfillment);
   }
-  store.fulfillmentNeeded = "all";
   if (event.save) {
     const saveTarget = event.roadID ?? store.activeRoad;
     if (saveTarget !== "" && saveTarget in store.roads) {
@@ -239,10 +238,10 @@ watch(
       // retrieveRoad marks the road retrieved itself on success; this just
       // needs to run the audit once the fetch lands.
       void auth.retrieveRoad(newRoad).then(() => {
-        auditStore.updateFulfillment(store.fulfillmentNeeded);
+        auditStore.updateFulfillment("all");
       });
     } else if (newRoad !== "") {
-      auditStore.updateFulfillment(store.fulfillmentNeeded);
+      auditStore.updateFulfillment("all");
     }
     syncUrlToRoad();
     auth.justLoaded = false;
@@ -422,7 +421,7 @@ onMounted(() => {
 });
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (store.cookiesAllowed && store.loggedIn) {
+  if (store.cookiesAllowed && auth.loggedIn) {
     savePersistedStore(store);
   }
   // A logged-out edit inside the save debounce would die with the tab.
@@ -446,6 +445,7 @@ onBeforeUnmount(() => {
   // Named so it can come off again.
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("pagehide", onPageHide);
+  stopRoadChange();
 });
 </script>
 

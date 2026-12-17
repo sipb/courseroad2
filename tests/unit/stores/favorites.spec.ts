@@ -21,6 +21,7 @@ import {
   writeValue,
 } from "../../../src/lib/appStorage";
 import { useCourseDataStore } from "../../../src/stores/courseData";
+import { useAuthStore } from "../../../src/stores/auth";
 import { useFavoritesStore } from "../../../src/stores/favorites";
 
 /**
@@ -92,7 +93,7 @@ describe("logged in", () => {
   beforeEach(() => {
     const store = useCourseDataStore();
     store.allowCookies();
-    store.setLoggedIn(true);
+    useAuthStore().setLoggedIn(true);
   });
 
   it("loads the cloud list and saves the whole list, debounced", async () => {

@@ -68,6 +68,7 @@ import {
   NUM_SEMESTERS,
   baseYear,
   placementStatus,
+  semesterType,
   type PlacementStatus,
 } from "../../lib/offering";
 import { useCourseDataStore } from "../../stores/courseData";
@@ -112,7 +113,7 @@ const terms = computed<TermChip[]>(() => {
   const baseYearValue = baseYear(courseData.userYear);
   const out: TermChip[] = [];
   for (let index = 0; index < NUM_SEMESTERS; index++) {
-    if (courseData.hideIAP && index !== 0 && (index - 1) % 3 === 1) {
+    if (courseData.hideIAP && semesterType(index) === "IAP") {
       continue;
     }
     const kind = placementStatus(

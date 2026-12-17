@@ -17,7 +17,7 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
   fireroad: mocks,
 }));
 
-import { HttpError } from "../../../src/lib/fireroad";
+import { HttpError, NoAuthError } from "../../../src/lib/fireroad";
 import { PERSISTED_STORE_KEY } from "../../../src/lib/persistedStore";
 import { useAuthStore } from "../../../src/stores/auth";
 import { useCourseDataStore } from "../../../src/stores/courseData";
@@ -207,7 +207,7 @@ describe("changing the year respects consent", () => {
     const store = useCourseDataStore();
     const auth = useAuthStore();
     store.disallowCookies();
-    mocks.setSemester.mockRejectedValue(new Error("No auth information"));
+    mocks.setSemester.mockRejectedValue(new NoAuthError());
     auth.changeSemester(2);
     await settle();
     expect(store.currentSemester).toBeGreaterThan(1);

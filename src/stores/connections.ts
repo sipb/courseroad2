@@ -58,12 +58,7 @@ import {
   type Seed,
   type Viewport,
 } from "../lib/connections/types";
-import {
-  NUM_SEMESTERS,
-  baseYear,
-  semesterCalendarYearShort,
-  semesterType,
-} from "../lib/offering";
+import { NUM_SEMESTERS, baseYear, termYearLabel } from "../lib/offering";
 import { announce } from "../design/announce";
 import { toast } from "../design/toast";
 import { useSubjectsQuery } from "../queries/catalog";
@@ -365,10 +360,7 @@ export const useConnectionsStore = defineStore("connections", () => {
 
   /** "Fall ’27"-style name for a road bucket. */
   function termName(index: number): string {
-    if (index === 0) {
-      return "Prior credit";
-    }
-    return `${semesterType(index)} ’${semesterCalendarYearShort(index, baseYearValue.value)}`;
+    return termYearLabel(index, baseYearValue.value);
   }
 
   /**

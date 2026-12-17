@@ -240,6 +240,35 @@ export function getSubject(
   return undefined;
 }
 
+const oldIdIndexes = new WeakMap<Subject[], Map<string, string>>();
+
+/**
+ * old_id -> current subject id, built once per catalog array (the catalog is
+ * replaced wholesale, never mutated in place). The first subject wins.
+ */
+export function oldIdIndex(catalog: CatalogView): Map<string, string> {
+  let index = oldIdIndexes.get(catalog.subjectsInfo);
+  if (index === undefined) {
+    index = new Map();
+    for (const subject of catalog.subjectsInfo) {
+      if (subject.old_id !== undefined && !index.has(subject.old_id)) {
+        index.set(subject.old_id, subject.subject_id);
+      }
+    }
+    oldIdIndexes.set(catalog.subjectsInfo, index);
+  }
+  return index;
+}
+
+/** The current catalog subject that used to be called `oldId`. */
+export function subjectByOldId(
+  catalog: CatalogView,
+  oldId: string,
+): Subject | undefined {
+  const id = oldIdIndex(catalog).get(oldId);
+  return id === undefined ? undefined : getSubject(catalog, id);
+}
+
 /** Flatten semester buckets into a single list. */
 export function flatten<T>(array: T[][]): T[] {
   return ([] as T[]).concat(...array);

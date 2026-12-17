@@ -88,7 +88,7 @@
            makes it match the audit panel. -->
       <NodePanel
         v-if="showPanel"
-        :foldable="!narrow"
+        :foldable="!isMobile"
         @open="onOpen"
         @add="onAdd"
       />
@@ -97,14 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ConnectionsToolbar from "../../../components/connections/ConnectionsToolbar.vue";
 import ConnectionsCanvas from "../../../components/connections/ConnectionsCanvas.vue";
@@ -204,21 +197,6 @@ watch(
   { immediate: true },
 );
 
-/* Narrow-screen panel gating */
-const narrow = ref(false);
-let narrowQuery: MediaQueryList | undefined;
-function onNarrowChange(event: MediaQueryListEvent) {
-  narrow.value = event.matches;
-}
-onMounted(() => {
-  narrowQuery = window.matchMedia("(max-width: 859px)");
-  narrow.value = narrowQuery.matches;
-  narrowQuery.addEventListener("change", onNarrowChange);
-});
-onBeforeUnmount(() => {
-  narrowQuery?.removeEventListener("change", onNarrowChange);
-});
-
 /**
  * The panel accompanies a working graph. On small screens it rides over the
  * canvas as a sheet, so it only appears once a selection or a pending
@@ -228,7 +206,7 @@ const showPanel = computed(() => {
   if (store.status !== "ready") {
     return false;
   }
-  if (!narrow.value) {
+  if (!isMobile.value) {
     return true;
   }
   return (

@@ -39,7 +39,7 @@ import { BaseComboboxItem } from "../../design/components/BaseCombobox";
 import BaseKbd from "../../design/components/BaseKbd.vue";
 import { courseColorStyle } from "../../lib/colors";
 import { subjectHoursLabel } from "../../lib/hours";
-import { offeredSeasonLetters } from "../../lib/offering";
+import { offeredSeasonNames } from "../../lib/offering";
 import type { Subject } from "../../lib/types";
 
 const props = defineProps<{
@@ -54,15 +54,6 @@ const emit = defineEmits<{
   (e: "select"): void;
 }>();
 
-const SEASON_NAMES: Record<string, string> = {
-  F: "Fall",
-  I: "IAP",
-  S: "Spring",
-};
-const seasons = computed(() =>
-  offeredSeasonLetters(props.subject)
-    .map((letter) => SEASON_NAMES[letter])
-    .join(", "),
-);
+const seasons = computed(() => offeredSeasonNames(props.subject).join(", "));
 const hoursLabel = computed(() => subjectHoursLabel(props.subject));
 </script>

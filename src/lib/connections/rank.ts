@@ -12,6 +12,7 @@ import type { EdgeEngine, RawNeighbor } from "./edges";
 import type { Readiness } from "./readiness";
 import type { EdgeReason, EdgeType } from "./types";
 import { isCrossing } from "./types";
+import { subjectReportedHours } from "../hours";
 
 export type RoadStatus = "planned" | "taken";
 
@@ -62,16 +63,6 @@ function explain(
         : `Prerequisite for ${selectedId}`;
   }
   return { reason, primaryType: top.type, reasons };
-}
-
-function totalHours(subject: Subject): number | undefined {
-  if (
-    subject.in_class_hours === undefined &&
-    subject.out_of_class_hours === undefined
-  ) {
-    return undefined;
-  }
-  return (subject.in_class_hours ?? 0) + (subject.out_of_class_hours ?? 0);
 }
 
 function isStale(subject: Subject): boolean {
@@ -141,7 +132,7 @@ export function rankNeighbors(
       score: scoreNeighbor(neighbor, subject, crossing, readiness),
       crossing,
       rating: subject.rating,
-      hours: totalHours(subject),
+      hours: subjectReportedHours(subject),
       status,
       requirementBadge: context.requirementBadge(subject),
       readiness,

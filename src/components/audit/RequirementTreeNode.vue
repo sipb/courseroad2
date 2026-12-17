@@ -336,6 +336,7 @@ import BaseNumberField from "../../design/components/BaseNumberField.vue";
 import BaseProgress from "../../design/components/BaseProgress.vue";
 import BasePopover from "../../design/components/BasePopover.vue";
 import { REQUIREMENT_TOKENS } from "../../lib/commandTokens";
+import { stripGir } from "../../lib/prereqTree";
 import {
   dominantDepartment,
   isIgnored,
@@ -348,7 +349,7 @@ import { getSubject } from "../../lib/types";
 import { useAuditStore } from "../../stores/audit";
 import { rememberAuditOrigin } from "../../stores/auditFocus";
 import { useCourseDataStore } from "../../stores/courseData";
-import { pointerDown } from "../../stores/dragdrop";
+import { dragNewSubject } from "../../stores/dragdrop";
 import {
   clearAuditHighlight,
   highlightAuditCourses,
@@ -570,10 +571,7 @@ function onLeafClick() {
     petitionOpen.value = true;
     return;
   }
-  let usedReq = req;
-  if (usedReq.indexOf("GIR:") === 0) {
-    usedReq = usedReq.substring(4);
-  }
+  const usedReq = stripGir(req);
   if (getSubject(store.catalog, usedReq) !== undefined) {
     // closing the detail puts focus back on this row
     rememberAuditOrigin(leafEl.value);
@@ -589,14 +587,9 @@ function onLeafPointerDown(event: PointerEvent) {
   if (req === undefined || props.node["plain-string"]) {
     return;
   }
-  let usedReq = req;
-  if (usedReq.indexOf("GIR:") === 0) {
-    usedReq = usedReq.substring(4);
-  }
-  const subject = getSubject(store.catalog, usedReq);
+  const subject = getSubject(store.catalog, stripGir(req));
   if (subject !== undefined) {
-    store.dragStartClass({ classInfo: subject });
-    pointerDown(event, { subject, isNew: true });
+    dragNewSubject(event, subject);
   }
 }
 
@@ -618,7 +611,7 @@ function findClasses() {
   if (token !== undefined) {
     requestPalette({ tokens: [token] });
   } else {
-    requestPalette({ query: req.replace(/^GIR:/, "") });
+    requestPalette({ query: stripGir(req) });
   }
 }
 

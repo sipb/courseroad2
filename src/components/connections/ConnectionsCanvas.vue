@@ -186,6 +186,7 @@ import {
   type NodeView,
 } from "../../stores/connections";
 import { useCourseDataStore } from "../../stores/courseData";
+import { isEditableTarget } from "../../composables/useGlobalShortcuts";
 
 const emit = defineEmits<{
   (e: "open", id: string): void;
@@ -703,16 +704,12 @@ function onDocKeydown(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.defaultPrevented) {
     return;
   }
-  const target = event.target;
-  if (target instanceof HTMLElement) {
-    if (
-      target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.isContentEditable ||
-      target.closest('[role="dialog"]') !== null
-    ) {
-      return;
-    }
+  if (
+    isEditableTarget(event) ||
+    (event.target instanceof HTMLElement &&
+      event.target.closest('[role="dialog"]') !== null)
+  ) {
+    return;
   }
   if (store.placementRequest !== undefined) {
     store.cancelPlacement();

@@ -302,6 +302,8 @@ import TermPicker from "./TermPicker.vue";
 import { usePanelFoldFocus } from "../../composables/usePanelFoldFocus";
 import "../../design/components/rail.css";
 import { courseColor, courseColorStyle } from "../../lib/colors";
+import { subjectReportedHours } from "../../lib/hours";
+import { offeredSeasonNames } from "../../lib/offering";
 import { useConnectionsStore, type NodeView } from "../../stores/connections";
 import { useCourseDataStore } from "../../stores/courseData";
 import type { RankedNeighbor } from "../../lib/connections/rank";
@@ -437,15 +439,11 @@ const headMetaParts = computed(() => {
   if (s.rating) {
     parts.push(`rated ${s.rating.toFixed(1)}/7`);
   }
-  const hours = (s.in_class_hours ?? 0) + (s.out_of_class_hours ?? 0);
+  const hours = subjectReportedHours(s) ?? 0;
   if (hours > 0) {
     parts.push(`~${Math.round(hours)} h/wk`);
   }
-  const terms = [
-    s.offered_fall ? "Fall" : undefined,
-    s.offered_IAP ? "IAP" : undefined,
-    s.offered_spring ? "Spring" : undefined,
-  ].filter((t) => t !== undefined);
+  const terms = offeredSeasonNames(s);
   if (terms.length > 0) {
     parts.push(terms.join(", "));
   }

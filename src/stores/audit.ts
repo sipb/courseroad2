@@ -169,9 +169,9 @@ export const useAuditStore = defineStore("audit", {
         fulfillmentNeeded === "all"
           ? activeRoad.contents.coursesOfStudy
           : [fulfillmentNeeded];
+      const alteredRoadContents = formatRoadContents(activeRoad.contents);
       for (const req of fulfillments) {
         this.loadProgramUrl(req);
-        const alteredRoadContents = formatRoadContents(activeRoad.contents);
         delete this.failedPrograms[req];
         const generation = (this.fulfillmentGeneration[req] ?? 0) + 1;
         this.fulfillmentGeneration[req] = generation;

@@ -450,12 +450,15 @@ import {
   subjectsWithPrereq,
 } from "../../lib/prereqTree";
 import {
+  NUM_SEMESTERS,
   placementStatus,
   baseYear,
   bucketName,
-  semesterCalendarYearShort,
+  offeredSeasonNames,
   semesterType,
+  termYearLabel,
 } from "../../lib/offering";
+import { subjectReportedHours } from "../../lib/hours";
 import type { Subject } from "../../lib/types";
 import { getSubject } from "../../lib/types";
 import { genericTokens } from "../../lib/commandTokens";
@@ -463,7 +466,7 @@ import { useCourseDataStore } from "../../stores/courseData";
 import { requestPalette } from "../../stores/palette";
 import { useFavoritesStore } from "../../stores/favorites";
 import { useNotesStore } from "../../stores/notes";
-import { pointerDown } from "../../stores/dragdrop";
+import { dragNewSubject } from "../../stores/dragdrop";
 
 const store = useCourseDataStore();
 const router = useRouter();
@@ -591,8 +594,9 @@ const termFits = computed<TermFit[]>(() => {
   }
   const base = baseYear(store.userYear);
   const fits: TermFit[] = [];
-  for (let i = Math.max(1, store.currentSemester); i < 16; i++) {
-    if (store.hideIAP && (i - 1) % 3 === 1) {
+  for (let i = Math.max(1, store.currentSemester); i < NUM_SEMESTERS; i++) {
+    const season = semesterType(i);
+    if (store.hideIAP && season === "IAP") {
       continue;
     }
     const kind = placementStatus(
@@ -601,12 +605,11 @@ const termFits = computed<TermFit[]>(() => {
       store.currentSemester,
       base,
     ).kind;
-    const season = semesterType(i);
     const column =
       season === "Fall" ? 1 : season === "IAP" ? 2 : store.hideIAP ? 2 : 3;
     fits.push({
       index: i,
-      label: `${season} ’${semesterCalendarYearShort(i, base)}`,
+      label: termYearLabel(i, base),
       kind,
       column,
       hint:
@@ -663,16 +666,11 @@ const inCatalog = computed(
     subject.value.subject_id in store.subjectsIndex,
 );
 
-const totalHours = computed(() => {
-  const s = subject.value;
-  if (
-    s === undefined ||
-    (s.in_class_hours === undefined && s.out_of_class_hours === undefined)
-  ) {
-    return null;
-  }
-  return (s.in_class_hours ?? 0) + (s.out_of_class_hours ?? 0);
-});
+const totalHours = computed(() =>
+  subject.value === undefined
+    ? null
+    : (subjectReportedHours(subject.value) ?? null),
+);
 
 /**
  * Hours relative to the units norm (1 unit ≈ 1 h/week), ±35% band.
@@ -781,12 +779,7 @@ const offeredParts = computed(() => {
   if (s === undefined) {
     return [];
   }
-  const terms = [
-    s.offered_fall ? "Fall" : null,
-    s.offered_IAP ? "IAP" : null,
-    s.offered_spring ? "Spring" : null,
-    s.offered_summer ? "Summer" : null,
-  ].filter((t): t is string => t !== null);
+  const terms = offeredSeasonNames(s, true);
   return terms.length ? terms : ["no scheduled terms"];
 });
 
@@ -796,13 +789,8 @@ const offeredNote = computed(() => {
   if (termFits.value.every((fit) => fit.kind === "ok")) {
     return "";
   }
-  const s = subject.value;
-  const terms = [
-    s?.offered_fall ? "Fall" : null,
-    s?.offered_IAP ? "IAP" : null,
-    s?.offered_spring ? "Spring" : null,
-    s?.offered_summer ? "Summer" : null,
-  ].filter((t): t is string => t !== null);
+  const terms =
+    subject.value === undefined ? [] : offeredSeasonNames(subject.value, true);
   if (terms.length === 0) {
     return "No scheduled terms.";
   }
@@ -828,12 +816,6 @@ const openGradesUrl = computed(
 );
 
 /* Prereq trees */
-const classFirstAppearance = computed(() =>
-  subject.value === undefined
-    ? -1
-    : firstAppearance(selectedSubjects.value, subject.value.subject_id),
-);
-
 const EMPTY_PARSED = {
   reqs: [],
   topLevel: true,
@@ -847,7 +829,7 @@ const parsedPrereqs = computed(() =>
         subject.value.prerequisites,
         store.catalog,
         selectedSubjects.value,
-        classFirstAppearance.value,
+        onRoadBucket.value,
       )
     : EMPTY_PARSED,
 );
@@ -858,7 +840,7 @@ const parsedCoreqs = computed(() =>
         subject.value.corequisites,
         store.catalog,
         selectedSubjects.value,
-        classFirstAppearance.value,
+        onRoadBucket.value,
       )
     : EMPTY_PARSED,
 );
@@ -911,8 +893,7 @@ const relatedGroups = computed(() => {
 
 function dragSubject(event: PointerEvent, target: Subject) {
   if (getSubject(store.catalog, target.subject_id) !== undefined) {
-    store.dragStartClass({ classInfo: target });
-    pointerDown(event, { subject: target, isNew: true });
+    dragNewSubject(event, target);
   }
 }
 

@@ -85,7 +85,7 @@ import type { Subject } from "../../lib/types";
 import { useAuditStore } from "../../stores/audit";
 import { rememberAuditOrigin } from "../../stores/auditFocus";
 import { useCourseDataStore } from "../../stores/courseData";
-import { pointerDown } from "../../stores/dragdrop";
+import { dragNewSubject } from "../../stores/dragdrop";
 
 const emit = defineEmits<{
   (e: "see-all", tokens: string[]): void;
@@ -133,8 +133,7 @@ function suggestionLabel(candidate: {
 }
 
 function dragClass(event: PointerEvent, subject: Subject) {
-  store.dragStartClass({ classInfo: subject });
-  pointerDown(event, { subject, isNew: true });
+  dragNewSubject(event, subject);
 }
 
 function dismiss() {

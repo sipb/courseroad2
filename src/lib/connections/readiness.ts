@@ -18,6 +18,7 @@
  */
 
 import type { CatalogView, SelectedSubject, Subject } from "../types";
+import { resolveSubjectId } from "./edges";
 import {
   cheapestBranch,
   isGroup,
@@ -42,18 +43,6 @@ export type Readiness =
 
 type RoadSubject = Pick<SelectedSubject, "subject_id" | "title">;
 
-/** Resolve a requirement token to a current catalog subject id, if it is one. */
-function resolveToken(
-  catalog: CatalogView,
-  oldIdIndex: Map<string, string>,
-  token: string,
-): string | undefined {
-  if (token in catalog.subjectsIndex) {
-    return token;
-  }
-  return oldIdIndex.get(token);
-}
-
 interface MissingResult {
   /** Unmet subject ids, or undefined when nothing here is a real subject. */
   ids: string[] | undefined;
@@ -70,23 +59,20 @@ interface MissingResult {
  */
 function missingUnder(
   catalog: CatalogView,
-  oldIdIndex: Map<string, string>,
   node: ParsedRequirement | ParsedLeaf,
 ): MissingResult {
   if (!isGroup(node)) {
     if (node.fulfilled === true) {
       return { ids: [], approximate: false, fulfilledLeaves: 1 };
     }
-    const resolved = resolveToken(catalog, oldIdIndex, node.subject_id);
+    const resolved = resolveSubjectId(catalog, node.subject_id);
     if (resolved === undefined) {
       return { ids: undefined, approximate: true, fulfilledLeaves: 0 };
     }
     return { ids: [resolved], approximate: false, fulfilledLeaves: 0 };
   }
 
-  const children = node.reqs.map((child) =>
-    missingUnder(catalog, oldIdIndex, child),
-  );
+  const children = node.reqs.map((child) => missingUnder(catalog, child));
   if (node.connectionType === "any" && children.length > 1) {
     // pick the cheapest satisfiable branch; unmet *sibling* branches are
     // irrelevant once one is chosen, so they never flag `approximate`
@@ -127,12 +113,6 @@ export function createReadinessEvaluator(
   currentSemester: number,
 ): (subject: Subject) => Readiness {
   const bucketCount = selectedSubjects.length;
-  const oldIdIndex = new Map<string, string>();
-  for (const subject of catalog.subjectsInfo) {
-    if (subject.old_id !== undefined) {
-      oldIdIndex.set(subject.old_id, subject.subject_id);
-    }
-  }
   // cumulative[t] = everything placed strictly before bucket t
   const cumulative: RoadSubject[][] = [[]];
   for (let t = 0; t < bucketCount; t++) {
@@ -196,7 +176,7 @@ export function createReadinessEvaluator(
       selectedSubjects,
       bucketCount,
     );
-    const result = missingUnder(catalog, oldIdIndex, tree);
+    const result = missingUnder(catalog, tree);
     if (result.ids === undefined || result.ids.length === 0) {
       return { kind: "unknown" };
     }

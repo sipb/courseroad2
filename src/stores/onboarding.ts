@@ -41,7 +41,6 @@ export function chooseYear(year: number): void {
       ),
       ignoreSet: false,
     });
-    store.fulfillmentNeeded = "all";
     history.clear();
     toast.ok(
       "Starting plan added",

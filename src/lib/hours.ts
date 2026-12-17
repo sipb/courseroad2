@@ -63,15 +63,19 @@ export function subjectTotalHours(subject: Subject): number {
  * no hours data (no fallback; a units-based guess is not shown).
  */
 export function subjectHoursLabel(subject: Subject): string | null {
+  const total = subjectReportedHours(subject);
+  return total !== undefined && total > 0 ? total.toFixed(0) : null;
+}
+
+/** Evaluation-reported weekly hours, or undefined when the catalog has none. */
+export function subjectReportedHours(subject: Subject): number | undefined {
   if (
     subject.in_class_hours === undefined &&
     subject.out_of_class_hours === undefined
   ) {
-    return null;
+    return undefined;
   }
-  const total =
-    (subject.in_class_hours ?? 0) + (subject.out_of_class_hours ?? 0);
-  return total > 0 ? total.toFixed(0) : null;
+  return (subject.in_class_hours ?? 0) + (subject.out_of_class_hours ?? 0);
 }
 
 function expectedHours(subj: Subject): SubjectHours {

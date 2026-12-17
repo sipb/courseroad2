@@ -12,8 +12,9 @@
  */
 
 import type { CatalogView, Subject } from "../types";
-import { getSubject } from "../types";
+import { getSubject, oldIdIndex } from "../types";
 import { subjectsWithPrereq } from "../prereqTree";
+import { requirementTokens } from "../consequences";
 import type { EdgeReason, EdgeType, GraphEdge } from "./types";
 import { edgeKey, isCrossing } from "./types";
 
@@ -54,47 +55,25 @@ function prereqLabel(prereqId: string, dependentId: string): string {
  * "permission of instructor". Catalog resolution happens separately.
  */
 export function extractPrereqTokens(reqString: string | undefined): string[] {
-  if (reqString === undefined || reqString === "") {
-    return [];
-  }
-  // FireRoad marks quotes with doubled single-quotes; restore them so
-  // phrases are detectable, then split on the boolean/grouping operators.
-  const normalized = reqString.replace(/''/g, '"');
-  const tokens: string[] = [];
-  for (const piece of normalized.split(/[/,()]/)) {
-    const token = piece.trim();
-    if (token === "") {
-      continue;
-    }
-    if (token.includes('"') || token.includes("'")) {
-      continue; // quoted phrase, e.g. "permission of instructor"
-    }
-    if (/^GIR:/i.test(token) || /^(HASS|CI)\b/i.test(token)) {
-      continue; // attribute requirement, not an explorable subject
-    }
-    tokens.push(token);
-  }
-  return tokens;
+  return requirementTokens(reqString).filter(
+    (token) =>
+      // stray single quote: a phrase requirementTokens didn't catch
+      !token.includes("'") &&
+      // attribute requirement, not an explorable subject
+      !/^GIR:/i.test(token) &&
+      !/^(HASS|CI)\b/i.test(token),
+  );
 }
 
 /** Resolve a token to a current catalog subject id, via `old_id` if needed. */
 export function resolveSubjectId(
   catalog: CatalogView,
   token: string,
-  oldIdIndex?: Map<string, string>,
 ): string | undefined {
   if (token in catalog.subjectsIndex) {
     return token;
   }
-  if (oldIdIndex !== undefined) {
-    return oldIdIndex.get(token);
-  }
-  for (const subject of catalog.subjectsInfo) {
-    if (subject.old_id === token) {
-      return subject.subject_id;
-    }
-  }
-  return undefined;
+  return oldIdIndex(catalog).get(token);
 }
 
 /**
@@ -105,12 +84,11 @@ export function resolveSubjectId(
 export function prereqLeafIds(
   reqString: string | undefined,
   catalog: CatalogView,
-  oldIdIndex?: Map<string, string>,
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const token of extractPrereqTokens(reqString)) {
-    const resolved = resolveSubjectId(catalog, token, oldIdIndex);
+    const resolved = resolveSubjectId(catalog, token);
     if (resolved !== undefined && !seen.has(resolved)) {
       seen.add(resolved);
       out.push(resolved);
@@ -162,7 +140,6 @@ function buildEdge(
  */
 export class EdgeEngine {
   readonly catalog: CatalogView;
-  private oldIdIndex: Map<string, string>;
 
   private neighborCache = new Map<string, RawNeighbor[]>();
   private neighborMapCache = new Map<string, Map<string, RawNeighbor>>();
@@ -171,12 +148,6 @@ export class EdgeEngine {
 
   constructor(catalog: CatalogView) {
     this.catalog = catalog;
-    this.oldIdIndex = new Map();
-    for (const subject of catalog.subjectsInfo) {
-      if (subject.old_id !== undefined) {
-        this.oldIdIndex.set(subject.old_id, subject.subject_id);
-      }
-    }
   }
 
   /** Whether an id names a real, explorable subject (not generic/custom). */
@@ -189,7 +160,7 @@ export class EdgeEngine {
   }
 
   private resolve(token: string): string | undefined {
-    return resolveSubjectId(this.catalog, token, this.oldIdIndex);
+    return resolveSubjectId(this.catalog, token);
   }
 
   /** Resolve a (possibly renumbered) id to its current catalog id. */
@@ -208,11 +179,7 @@ export class EdgeEngine {
     }
     const leaves: string[] = [];
     const seen = new Set<string>();
-    for (const leaf of prereqLeafIds(
-      subject.prerequisites,
-      this.catalog,
-      this.oldIdIndex,
-    )) {
+    for (const leaf of prereqLeafIds(subject.prerequisites, this.catalog)) {
       if (leaf !== id && !seen.has(leaf)) {
         seen.add(leaf);
         leaves.push(leaf);

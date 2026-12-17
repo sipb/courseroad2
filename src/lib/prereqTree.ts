@@ -10,6 +10,12 @@ import type { CatalogView, SelectedSubject, Subject } from "./types";
 import { flatten } from "./types";
 import { reqsFulfilled } from "./requirements";
 import { splitReqLevel } from "./reqGrammar";
+import { RegexFilter } from "./filters";
+
+/** "GIR:PHY1" -> "PHY1"; other ids pass through. */
+export function stripGir(id: string): string {
+  return id.startsWith("GIR:") ? id.substring(4) : id;
+}
 
 export interface ParsedRequirement {
   reqs: (ParsedRequirement | ParsedLeaf)[];
@@ -190,22 +196,18 @@ export function subjectsWithPrereq(
   const currentID = subject.subject_id;
   const currentDept = currentID.substring(0, currentID.indexOf("."));
   const thisGIRAttr = subject.gir_attribute;
+  const escapedID = RegexFilter.escapeRegex(currentID);
   let IDMatcher: RegExp;
   if (thisGIRAttr === undefined) {
-    IDMatcher = new RegExp(
-      "(^|[^\\da-zA-Z])" +
-        currentID.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-        "(?![\\da-zA-Z])",
-    );
+    IDMatcher = new RegExp("(^|[^\\da-zA-Z])" + escapedID + "(?![\\da-zA-Z])");
   } else {
-    const filteredCurrentID = currentID.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     IDMatcher = new RegExp(
       "(^|[^\\da-zA-Z])" +
         "(" +
         "GIR:" +
         thisGIRAttr +
         "|" +
-        filteredCurrentID +
+        escapedID +
         ")" +
         "(?![\\da-zA-Z])",
     );

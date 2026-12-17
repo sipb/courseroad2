@@ -14,7 +14,7 @@ interface GlobalShortcutHandlers {
   redo: () => void;
 }
 
-function isEditableTarget(event: KeyboardEvent): boolean {
+export function isEditableTarget(event: KeyboardEvent): boolean {
   const el = event.target as HTMLElement | null;
   if (!el) {
     return false;

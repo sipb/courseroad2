@@ -39,7 +39,6 @@ export function addRoad(
   const tempRoadID = "$" + tempNumber + "$";
   const road = newRoad(roadName, cos, ss, overrides, assertions);
   store.setRoad({ id: tempRoadID, road, ignoreSet: false });
-  store.fulfillmentNeeded = "all";
   store.setActiveRoad(tempRoadID);
   auth.newRoads.push(tempRoadID);
   return tempRoadID;

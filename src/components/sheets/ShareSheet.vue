@@ -41,7 +41,7 @@
       <button
         class="share-option"
         data-cy="exportRoadFileButton"
-        @click="saveRoadFile"
+        @click="exportActiveRoad"
       >
         <BaseIcon name="download" :size="16" />
         <span class="option-text">
@@ -60,7 +60,6 @@ import { computed, watch, ref } from "vue";
 import BaseIcon from "../../design/components/BaseIcon.vue";
 import BaseSheet from "../../design/components/BaseSheet.vue";
 import { toast } from "../../design/toast";
-import { downloadRoadFile } from "../../lib/download";
 import {
   buildRoadPoster,
   preparePosterFonts,
@@ -69,6 +68,7 @@ import {
 } from "../../lib/poster";
 import { useTouchDevice } from "../../composables/useIsMobile";
 import { useCourseDataStore } from "../../stores/courseData";
+import { exportActiveRoad } from "../../stores/roadOps";
 
 const isOpen = defineModel<boolean>({ required: true });
 
@@ -81,15 +81,23 @@ const roadName = computed(() => road.value?.name ?? "");
 
 const posterSvg = ref("");
 
+function posterOptions() {
+  return {
+    userYear: store.userYear,
+    dark: Boolean(store.isDarkMode),
+    hideIAP: Boolean(store.hideIAP),
+  };
+}
+
 watch(
   () => isOpen.value,
   (open) => {
     if (open && road.value) {
-      posterSvg.value = buildRoadPoster(road.value, store.catalog, {
-        userYear: store.userYear,
-        dark: Boolean(store.isDarkMode),
-        hideIAP: Boolean(store.hideIAP),
-      });
+      posterSvg.value = buildRoadPoster(
+        road.value,
+        store.catalog,
+        posterOptions(),
+      );
       // Warm the font cache now so Save/Print don't wait on it.
       void preparePosterFonts();
     }
@@ -103,11 +111,7 @@ watch(
  */
 async function exportSvg(): Promise<string> {
   await preparePosterFonts();
-  return buildRoadPoster(road.value, store.catalog, {
-    userYear: store.userYear,
-    dark: Boolean(store.isDarkMode),
-    hideIAP: Boolean(store.hideIAP),
-  });
+  return buildRoadPoster(road.value, store.catalog, posterOptions());
 }
 
 async function savePng() {
@@ -151,22 +155,6 @@ async function printPoster() {
     // it dangling.
     win.close();
     toast.danger("The poster didn't render", "Try again in a moment.");
-  }
-}
-
-async function saveRoadFile() {
-  if (road.value) {
-    const outcome = await downloadRoadFile(
-      road.value.name,
-      road.value.contents,
-    );
-    if (outcome !== "cancelled") {
-      toast.ok(
-        outcome === "shared"
-          ? "Road file ready to share"
-          : `Exported “${roadName.value}.road”`,
-      );
-    }
   }
 }
 </script>

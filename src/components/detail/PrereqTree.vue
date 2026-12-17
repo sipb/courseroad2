@@ -37,13 +37,14 @@
 import BaseIcon from "../../design/components/BaseIcon.vue";
 import {
   isGroup,
+  stripGir,
   type ParsedLeaf,
   type ParsedRequirement,
 } from "../../lib/prereqTree";
 import { courseColorStyle } from "../../lib/colors";
 import { getSubject } from "../../lib/types";
 import { useCourseDataStore } from "../../stores/courseData";
-import { pointerDown } from "../../stores/dragdrop";
+import { dragNewSubject } from "../../stores/dragdrop";
 import { computed } from "vue";
 
 const {
@@ -109,10 +110,6 @@ function isKnown(child: ParsedLeaf): boolean {
   return getSubject(store.catalog, stripGir(child.subject_id)) !== undefined;
 }
 
-function stripGir(id: string): string {
-  return id.indexOf("GIR:") === 0 ? id.substring(4) : id;
-}
-
 function openLeaf(leaf: ParsedLeaf) {
   const id = stripGir(leaf.subject_id);
   if (getSubject(store.catalog, id) !== undefined) {
@@ -123,8 +120,7 @@ function openLeaf(leaf: ParsedLeaf) {
 function dragLeaf(event: PointerEvent, leaf: ParsedLeaf) {
   const subject = getSubject(store.catalog, stripGir(leaf.subject_id));
   if (subject !== undefined) {
-    store.dragStartClass({ classInfo: subject });
-    pointerDown(event, { subject, isNew: true });
+    dragNewSubject(event, subject);
   }
 }
 </script>

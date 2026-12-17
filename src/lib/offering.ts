@@ -315,6 +315,19 @@ export function placementEligibility(
   return kinds;
 }
 
+/** Season names the subject is offered in: "Fall", "IAP", "Spring" (and "Summer" on request). */
+export function offeredSeasonNames(
+  course: Subject,
+  includeSummer = false,
+): string[] {
+  return [
+    course.offered_fall ? "Fall" : null,
+    course.offered_IAP ? "IAP" : null,
+    course.offered_spring ? "Spring" : null,
+    includeSummer && course.offered_summer ? "Summer" : null,
+  ].filter((name): name is string => name !== null);
+}
+
 /** Season letters for compact offering badges: "F", "I", "S". */
 export function offeredSeasonLetters(course: Subject): string[] {
   return [

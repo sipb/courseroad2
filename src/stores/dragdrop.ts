@@ -11,6 +11,7 @@ import { reactive } from "vue";
 import { courseColorStyle } from "../lib/colors";
 import type { Subject } from "../lib/types";
 import { NUM_SEMESTERS, type PlacementStatus } from "../lib/offering";
+import { useCourseDataStore } from "./courseData";
 
 export interface DragSource {
   subject: Subject;
@@ -86,6 +87,12 @@ export function configureDrag(options: {
  * excluded: it fights the page's scroll gesture, and everything here has
  * a tap equivalent.
  */
+/** Start dragging a fresh copy of `subject` (from search, audit, detail). */
+export function dragNewSubject(event: PointerEvent, subject: Subject): void {
+  useCourseDataStore().dragStartClass(subject);
+  pointerDown(event, { subject, isNew: true });
+}
+
 export function pointerDown(event: PointerEvent, source: DragSource): void {
   if (event.button !== 0 || event.pointerType === "touch") {
     return;

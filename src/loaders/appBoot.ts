@@ -89,7 +89,7 @@ export const useAppBootLoader = defineBasicLoader(async (to) => {
     }
   }
 
-  // store.loggedIn isn't set until auth.restoreFromStorage() runs below,
+  // auth.loggedIn isn't set until auth.restoreFromStorage() runs below,
   // so accessInfo stands in as the synchronous "is this a returning
   // logged-in session" check.
   const persisted = loadPersistedStore();

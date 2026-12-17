@@ -243,7 +243,7 @@ import { useFavoritesStore } from "../../stores/favorites";
 import { useCatalogState } from "../../queries/catalog";
 import PaletteClassRow from "./PaletteClassRow.vue";
 import { getSubject } from "../../lib/types";
-import { pointerDown } from "../../stores/dragdrop";
+import { dragNewSubject } from "../../stores/dragdrop";
 import { history } from "../../stores/history";
 
 const isOpen = defineModel<boolean>({ required: true });
@@ -711,8 +711,7 @@ function placeClass(subject: Subject) {
 }
 
 function rowPointerDown(event: PointerEvent, subject: Subject) {
-  store.dragStartClass({ classInfo: subject });
-  pointerDown(event, { subject, isNew: true });
+  dragNewSubject(event, subject);
 }
 
 /* The dialog returns focus on dismiss, but not after opening a class,
@@ -925,10 +924,6 @@ defineExpose({
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.palette .row-sub .rating-icon {
-  display: inline-block;
-  vertical-align: -1px;
 }
 .palette .row-place {
   display: inline-flex;

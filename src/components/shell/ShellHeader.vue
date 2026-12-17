@@ -539,8 +539,7 @@ const saveState = computed<SaveState>(() => {
 /* Narrower, the save state keeps its icon (label for screen readers):
    a failed sync has to stay visible. */
 @media (max-width: 1120px) {
-  .header-units,
-  .meta-dot {
+  .header-units {
     display: none;
   }
   .save-label {

@@ -211,15 +211,9 @@ const hovering = ref(false);
 
 const cardColor = computed(() => courseColorStyle(props.subject));
 
-const oldID = computed(() => {
-  if (props.subject.public === false) {
-    return undefined;
-  }
-  const subjectIndex = store.subjectsIndex[props.subject.subject_id];
-  return subjectIndex !== undefined
-    ? store.subjectsInfo[subjectIndex].old_id
-    : undefined;
-});
+const oldID = computed(() =>
+  props.subject.public === false ? undefined : fullSubject.value.old_id,
+);
 
 const myKey = computed(() => placedKey(props.semesterIndex, props.classIndex));
 /* Only a placement settles in; a card that mounts with the page or a road
@@ -275,9 +269,7 @@ const fullSubject = computed<Subject>(() => {
 });
 
 function onPointerDown(event: PointerEvent) {
-  if (props.subject.public === false) {
-    // custom activities are draggable too
-  }
+  // custom activities are draggable too
   pointerDown(event, {
     subject: fullSubject.value,
     isNew: false,
