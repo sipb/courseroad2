@@ -315,7 +315,7 @@ export function placementEligibility(
   return kinds;
 }
 
-/** Season names the subject is offered in: "Fall", "IAP", "Spring" (and "Summer" on request). */
+/** "Fall", "IAP", "Spring" as offered; Summer only when asked for. */
 export function offeredSeasonNames(
   course: Subject,
   includeSummer = false,

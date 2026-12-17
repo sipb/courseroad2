@@ -269,7 +269,6 @@ const fullSubject = computed<Subject>(() => {
 });
 
 function onPointerDown(event: PointerEvent) {
-  // custom activities are draggable too
   pointerDown(event, {
     subject: fullSubject.value,
     isNew: false,

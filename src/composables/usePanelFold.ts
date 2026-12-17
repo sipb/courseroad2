@@ -13,11 +13,8 @@ interface PanelFoldOptions {
   release: () => void;
 }
 
-/**
- * The fold shared by the side panels: the student's fold choice, what
- * holds the panel open over it, and the rail/hide button pair. Expects the
- * panel to render a `.panel-rail` and a `.panel-hide` (design rail.css).
- */
+/** The side-panel fold. The panel must render `.panel-rail` and `.panel-hide`
+ *  (rail.css): focus moves between them. */
 export function usePanelFold({
   panelEl,
   foldable,
@@ -44,9 +41,8 @@ export function usePanelFold({
     setPanelCollapsed(collapsed);
   }
 
-  // Folding or unfolding removes whatever had focus inside the panel (the
-  // button pressed, or a detail closed by Escape), so focus moves to the
-  // control that replaces it. Focus elsewhere, such as on the canvas, stays.
+  // A fold removes the focused control, so focus moves to its replacement;
+  // focus outside the panel stays put.
   watch(railShown, (shown) => {
     const panel = panelEl.value;
     if (panel === null || !panel.contains(document.activeElement)) {

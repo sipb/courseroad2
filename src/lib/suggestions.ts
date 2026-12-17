@@ -130,11 +130,8 @@ export function openAttributeGaps(
   return gaps;
 }
 
-/**
- * Per catalog: "attribute@season" -> current subjects that fill the gap and
- * run that season, best-rated first. Those checks never change with the
- * road, so each list is built once and suggestions only walk it.
- */
+/** Per catalog, "attribute@season" -> subjects that fill the gap that season,
+ *  best-rated first. Independent of the road, so built once. */
 const candidateLists = new WeakMap<Subject[], Map<string, Subject[]>>();
 
 function rankedCandidates(

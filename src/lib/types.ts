@@ -242,10 +242,8 @@ export function getSubject(
 
 const oldIdIndexes = new WeakMap<Subject[], Map<string, string>>();
 
-/**
- * old_id -> current subject id, built once per catalog array (the catalog is
- * replaced wholesale, never mutated in place). The first subject wins.
- */
+/** old_id -> current subject id, cached per catalog array (replaced
+ *  wholesale, never mutated). The first subject wins. */
 export function oldIdIndex(catalog: CatalogView): Map<string, string> {
   let index = oldIdIndexes.get(catalog.subjectsInfo);
   if (index === undefined) {

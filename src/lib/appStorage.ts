@@ -46,12 +46,8 @@ export const STORAGE_KEYS = {
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
-/**
- * Keys that survive every clear, including opt-out, and are written
- * regardless of consent. Clearing the migration or old-app marker would
- * re-read a domain cookie this origin cannot delete. Consent and the
- * Settings dot are answered once per browser.
- */
+/** Written regardless of consent and kept through every clear: dropping a
+ *  migration marker would re-read a domain cookie this origin can't delete. */
 const DURABLE_KEYS: ReadonlySet<StorageKey> = new Set([
   STORAGE_KEYS.migrated,
   STORAGE_KEYS.consent,
@@ -70,10 +66,7 @@ const PREF_KEYS: ReadonlySet<StorageKey> = new Set([
   STORAGE_KEYS.dismissedMobileNotice,
 ]);
 
-/**
- * What storage may hold, by consent: "pref" (interface preferences, kept
- * until an opt-out) or "data" (roads, login, notes; only after consent).
- */
+/** "pref": kept until an opt-out. "data": only after consent. */
 export type StorageClass = "pref" | "data";
 
 let consentSource: () => boolean | undefined = () => undefined;
@@ -145,10 +138,7 @@ export function readValue<T>(key: StorageKey): T | undefined {
   return parsed.v as T;
 }
 
-/**
- * Write a value, optionally expiring after `ttlMs`, if consent allows
- * this key (see storageAllowed). Failures are ignored.
- */
+/** Write a value if consent allows the key, optionally expiring after `ttlMs`. */
 export function writeValue(
   key: StorageKey,
   value: unknown,
@@ -159,10 +149,8 @@ export function writeValue(
   }
 }
 
-/**
- * Write without the consent check. Only for carrying over what the student
- * stored under the old cookie scheme (legacyStorage), before consent is known.
- */
+/** No consent check: only for the legacy cookie carry-over, which runs
+ *  before consent is known. */
 export function migrateValue(key: StorageKey, value: unknown): void {
   writeEntry(key, value);
 }

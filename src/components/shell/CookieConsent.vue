@@ -52,9 +52,8 @@ if (answer === "true") {
 
 const visible = computed(() => !dismissed.value);
 
-// Only the click flushes saves (grantStorageConsent): the stored-answer
-// path above runs before restoreFromStorage has hydrated the roads and
-// would overwrite the stored map with the empty default.
+// Only the click flushes saves: the stored-answer path above runs before the
+// roads are restored and would overwrite them with the empty default.
 function accept() {
   dismissed.value = true;
   auth.grantStorageConsent();

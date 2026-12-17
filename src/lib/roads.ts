@@ -165,11 +165,8 @@ export function formatRoadContents(contents: RoadContents): FlatRoadContents {
   );
 }
 
-/**
- * Update subjects that are no longer in the catalog (or are historical)
- * to their renumbered successors via `old_id`. Mutates road contents;
- * returns whether anything was renumbered.
- */
+/** Renumber missing or historical subjects via `old_id`, in place.
+ *  Returns whether anything changed. */
 export function migrateOldSubjects(road: Road, catalog: CatalogView): boolean {
   let changed = false;
   for (let i = 0; i < NUM_SEMESTERS; i++) {

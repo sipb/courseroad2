@@ -373,11 +373,8 @@ let blobCache:
   | { raw: string | null; parsed: Record<string, unknown> | undefined }
   | undefined;
 
-/**
- * The snapshot for read-only lookups of single values, parsed once per
- * stored string: boot reads several settings off a blob that can run to
- * megabytes. Callers must not mutate the result.
- */
+/** Parsed once per stored string: boot reads several settings off a
+ *  multi-megabyte blob. Callers must not mutate the result. */
 function peekPersistedStore(): Readonly<Record<string, unknown>> | undefined {
   let raw: string | null;
   try {

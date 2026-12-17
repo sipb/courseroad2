@@ -196,12 +196,8 @@ export const useCourseDataStore = defineStore("courseData", {
       return id in this.roads ? id : followAlias(id);
     },
 
-    /**
-     * The shared core of every low-level (`*Raw`) road edit: resolve the
-     * live key, skip a road that is gone, run `edit`, then stamp and notify.
-     * `edit` returns false when it changed nothing (no stamp, no notify).
-     * No history recording.
-     */
+    /** Core of every `*Raw` edit: skips a road that is gone, then stamps and
+     *  notifies unless `edit` returns false. No history recording. */
     mutateRoad(
       roadID: string,
       fulfillment: string,
@@ -234,10 +230,7 @@ export const useCourseDataStore = defineStore("courseData", {
       });
     },
 
-    /**
-     * Low-level class move: to the end of `toSemester`, or to `toIndex`
-     * (undo reinserts at the original index). No history recording.
-     */
+    /** Move to the end of `toSemester`, or to `toIndex` (undo). No history recording. */
     moveClassRaw(
       roadID: string,
       fromSemester: number,
@@ -841,9 +834,8 @@ export const useCourseDataStore = defineStore("courseData", {
       });
     },
 
-    /** The catalog is read-only and replaced wholesale, so it skips deep
-     *  reactivity: full-catalog scans would otherwise pay a proxy trap and a
-     *  dependency link per field read. */
+    /** Not deep-reactive: the catalog is replaced wholesale, and proxies
+     *  made every full-catalog scan pay per field read. */
     setSubjectsInfo(data: Subject[]) {
       this.subjectsInfo = markRaw(toRaw(data));
     },
