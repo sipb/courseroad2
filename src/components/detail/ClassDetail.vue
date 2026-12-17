@@ -439,7 +439,6 @@ import BaseButton from "../../design/components/BaseButton.vue";
 import BaseLink from "../../design/components/BaseLink.vue";
 import BaseIcon from "../../design/components/BaseIcon.vue";
 import BaseTooltip from "../../design/components/BaseTooltip.vue";
-import { prefersReducedMotion } from "../../design/tokens";
 import PrereqTree from "./PrereqTree.vue";
 import { useIsMobile } from "../../composables/useIsMobile";
 import { courseColorStyle } from "../../lib/colors";
@@ -466,7 +465,7 @@ import { useCourseDataStore } from "../../stores/courseData";
 import { requestPalette } from "../../stores/palette";
 import { useFavoritesStore } from "../../stores/favorites";
 import { useNotesStore } from "../../stores/notes";
-import { dragNewSubject } from "../../stores/dragdrop";
+import { dragNewSubject, revealTerm } from "../../stores/dragdrop";
 
 const store = useCourseDataStore();
 const router = useRouter();
@@ -541,27 +540,15 @@ const subjectNote = computed(() =>
     : notesStore.noteFor(subject.value.subject_id),
 );
 
-function jumpToBucket(index: number) {
-  const cell = document.querySelector(
-    `[data-cy="road_${store.activeRoad.replace(/\$/g, "\\$")}__semester_${index}"]`,
-  );
-  cell?.scrollIntoView({
-    behavior: prefersReducedMotion() ? "auto" : "smooth",
-    block: "center",
-  });
-  cell?.classList.add("jump-flash");
-  setTimeout(() => cell?.classList.remove("jump-flash"), 1200);
-}
-
 function goToIt() {
   const index = onRoadBucket.value;
   if (!isMobile.value) {
-    jumpToBucket(index);
+    revealTerm(index);
   } else if (!(store.hideIAP && semesterType(index) === "IAP")) {
     emit("show-plan");
     store.clearClassInfoStack();
     // Under Progress the plan stays hidden until the next render.
-    void nextTick(() => jumpToBucket(index));
+    void nextTick(() => revealTerm(index));
   }
 }
 
@@ -642,7 +629,7 @@ function placeInTerm(index: number) {
     subject_id: subject.value.subject_id,
     units: subject.value.total_units,
   });
-  jumpToBucket(index);
+  revealTerm(index);
 }
 
 /* Stats */

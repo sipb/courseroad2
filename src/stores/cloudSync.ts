@@ -7,7 +7,6 @@
 import { toast } from "../design/toast";
 import { type StorageKey, removeValue, writeValue } from "../lib/appStorage";
 import type { HttpResponse } from "../lib/fireroad";
-import { useCourseDataStore } from "./courseData";
 import { useAuthStore } from "./auth";
 
 const CLOUD_SAVE_DELAY_MS = 600;
@@ -112,11 +111,8 @@ export function createCloudSync<T, Edit, S extends SyncedState<Edit>>(
   }
 
   function afterEdit(store: S, key: string, edit: Edit): void {
-    const courseData = useCourseDataStore();
     if (!useAuthStore().loggedIn) {
-      if (courseData.cookiesAllowed) {
-        writeValue(options.storageKey, options.current(store));
-      }
+      writeValue(options.storageKey, options.current(store));
       return;
     }
     if (!store.cloudLoaded) {

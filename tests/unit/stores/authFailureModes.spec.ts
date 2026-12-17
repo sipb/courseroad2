@@ -18,7 +18,7 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
 import {
   STORAGE_KEYS,
   readValue,
-  writeValue,
+  migrateValue,
 } from "../../../src/lib/appStorage";
 import { useAuthStore } from "../../../src/stores/auth";
 
@@ -30,7 +30,7 @@ describe("auth failure modes: local data survives transient errors", () => {
     localStorage.clear();
     // An app-owned key (cleared on logout) and a foreign key on the same
     // origin (must survive: logout clears this app's data, not the origin).
-    writeValue(STORAGE_KEYS.accessInfo, { access_token: "t" });
+    migrateValue(STORAGE_KEYS.accessInfo, { access_token: "t" });
     localStorage.setItem("unrelated", "keep me");
     vi.spyOn(window, "alert").mockImplementation(() => {});
     // logoutUser calls window.location.reload(); jsdom's is a logged

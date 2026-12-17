@@ -167,9 +167,11 @@ export function formatRoadContents(contents: RoadContents): FlatRoadContents {
 
 /**
  * Update subjects that are no longer in the catalog (or are historical)
- * to their renumbered successors via `old_id`. Mutates road contents.
+ * to their renumbered successors via `old_id`. Mutates road contents;
+ * returns whether anything was renumbered.
  */
-export function migrateOldSubjects(road: Road, catalog: CatalogView): void {
+export function migrateOldSubjects(road: Road, catalog: CatalogView): boolean {
+  let changed = false;
   for (let i = 0; i < NUM_SEMESTERS; i++) {
     for (let j = 0; j < road.contents.selectedSubjects[i].length; j++) {
       const subject = road.contents.selectedSubjects[i][j];
@@ -187,10 +189,12 @@ export function migrateOldSubjects(road: Road, catalog: CatalogView): void {
           subject.subject_id = oldSubject.subject_id;
           subject.title = oldSubject.title;
           subject.units = oldSubject.total_units;
+          changed = true;
         }
       }
     }
   }
+  return changed;
 }
 
 /** Fields every imported subject must carry (back-filled from catalog). */

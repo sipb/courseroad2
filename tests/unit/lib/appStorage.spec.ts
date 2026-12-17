@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_INFO_TTL_MS,
   STORAGE_KEYS,
@@ -9,11 +9,18 @@ import {
   readRawFlag,
   readValue,
   removeValue,
+  setConsentSource,
+  storageAllowed,
   writeRawFlag,
   writeValue,
 } from "../../../src/lib/appStorage";
 
+// Most of this file covers storage mechanics, with consent granted; the
+// consent rule has its own block below.
+beforeEach(() => setConsentSource(() => true));
+
 afterEach(() => {
+  setConsentSource(() => undefined);
   localStorage.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -157,5 +164,36 @@ describe("raw-string flags (legacy byte format)", () => {
     expect(() => readRawFlag(STORAGE_KEYS.hideIAP)).not.toThrow();
     expect(readRawFlag(STORAGE_KEYS.hideIAP)).toBe(false);
     expect(() => writeRawFlag(STORAGE_KEYS.hideIAP, true)).not.toThrow();
+  });
+});
+
+describe("the consent rule", () => {
+  it("before an answer keeps interface prefs and drops data", () => {
+    setConsentSource(() => undefined);
+    expect(storageAllowed("pref")).toBe(true);
+    expect(storageAllowed("data")).toBe(false);
+    writeValue(STORAGE_KEYS.panelCollapsed, true);
+    writeRawFlag(STORAGE_KEYS.hideIAP, true);
+    writeValue(STORAGE_KEYS.newRoads, {});
+    expect(readValue(STORAGE_KEYS.panelCollapsed)).toBe(true);
+    expect(readRawFlag(STORAGE_KEYS.hideIAP)).toBe(true);
+    expect(hasRawValue(STORAGE_KEYS.newRoads)).toBe(false);
+  });
+
+  it("after an opt-out writes only the once-per-browser answers", () => {
+    setConsentSource(() => false);
+    writeValue(STORAGE_KEYS.panelCollapsed, true);
+    writeRawFlag(STORAGE_KEYS.showFifthYear, true);
+    writeValue(STORAGE_KEYS.favorites, ["8.01"]);
+    writeValue(STORAGE_KEYS.consent, "optout");
+    expect(hasRawValue(STORAGE_KEYS.panelCollapsed)).toBe(false);
+    expect(hasRawValue(STORAGE_KEYS.showFifthYear)).toBe(false);
+    expect(hasRawValue(STORAGE_KEYS.favorites)).toBe(false);
+    expect(readValue(STORAGE_KEYS.consent)).toBe("optout");
+  });
+
+  it("after consent writes everything", () => {
+    writeValue(STORAGE_KEYS.newRoads, {});
+    expect(hasValue(STORAGE_KEYS.newRoads)).toBe(true);
   });
 });

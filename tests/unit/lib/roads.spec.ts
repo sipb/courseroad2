@@ -233,7 +233,7 @@ describe("migrateOldSubjects", () => {
   it("renumbers subjects via old_id when missing from the catalog", () => {
     const road = newRoad("Test");
     road.contents.selectedSubjects[1].push(placed("6.001", 1)); // old id of 6.0001
-    migrateOldSubjects(road, catalog);
+    expect(migrateOldSubjects(road, catalog)).toBe(true);
     const migrated = road.contents.selectedSubjects[1][0];
     expect(migrated.subject_id).toBe("6.0001");
     expect(migrated.units).toBe(6);
@@ -242,7 +242,7 @@ describe("migrateOldSubjects", () => {
   it("leaves current subjects alone", () => {
     const road = newRoad("Test");
     road.contents.selectedSubjects[1].push(placed("8.01", 1));
-    migrateOldSubjects(road, catalog);
+    expect(migrateOldSubjects(road, catalog)).toBe(false);
     expect(road.contents.selectedSubjects[1][0].subject_id).toBe("8.01");
   });
 });

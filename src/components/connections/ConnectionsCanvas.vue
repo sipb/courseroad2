@@ -672,6 +672,17 @@ function onNodePointerDown(event: PointerEvent, node: NodeView) {
   const start = clientToGraph(event.clientX, event.clientY);
   const offset = { x: start.x - node.x, y: start.y - node.y };
   let moved = false;
+  // Pointermove can outpace the display; each drag step rebuilds the
+  // layout, so steps coalesce to one per frame.
+  let pending: { x: number; y: number } | undefined;
+  let frame = 0;
+  const flush = () => {
+    frame = 0;
+    if (pending !== undefined) {
+      store.dragNode(node.id, pending);
+      pending = undefined;
+    }
+  };
   const move = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     const g = clientToGraph(e.clientX, e.clientY);
@@ -682,13 +693,16 @@ function onNodePointerDown(event: PointerEvent, node: NodeView) {
       moved = true;
     }
     if (moved) {
-      store.dragNode(node.id, { x: g.x - offset.x, y: g.y - offset.y });
+      pending = { x: g.x - offset.x, y: g.y - offset.y };
+      frame ||= requestAnimationFrame(flush);
     }
   };
   const up = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
+    cancelAnimationFrame(frame);
+    flush();
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);

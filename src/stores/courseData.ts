@@ -18,6 +18,7 @@ import {
   APP_VERSION,
   STORAGE_KEYS,
   readRawFlag,
+  setConsentSource,
   writeRawFlag,
 } from "../lib/appStorage";
 import { formatFireroadDate } from "../lib/dates";
@@ -35,6 +36,7 @@ import {
   persistedPrereqHighlight,
   persistedRoadLayout,
   persistedThemeMode,
+  persistSetting,
   sanitizePersistedStore,
   type PanelSide,
   type PrereqHighlight,
@@ -194,6 +196,26 @@ export const useCourseDataStore = defineStore("courseData", {
       return id in this.roads ? id : followAlias(id);
     },
 
+    /**
+     * The shared core of every low-level (`*Raw`) road edit: resolve the
+     * live key, skip a road that is gone, run `edit`, then stamp and notify.
+     * `edit` returns false when it changed nothing (no stamp, no notify).
+     * No history recording.
+     */
+    mutateRoad(
+      roadID: string,
+      fulfillment: string,
+      edit: (road: Road) => boolean | void,
+    ) {
+      roadID = this.liveRoadKey(roadID);
+      const road = this.roads[roadID];
+      if (road === undefined || edit(road) === false) {
+        return;
+      }
+      road.changed = formatFireroadDate();
+      this.notifyRoadChange({ fulfillment, save: true, roadID });
+    },
+
     /** Low-level class splice: mutate + notify, no history recording. */
     spliceClassRaw(
       roadID: string,
@@ -202,48 +224,40 @@ export const useCourseDataStore = defineStore("courseData", {
       deleteCount: number,
       item?: SelectedSubject,
     ) {
-      roadID = this.liveRoadKey(roadID);
-      const road = this.roads[roadID];
-      if (road === undefined) {
-        return;
-      }
-      if (item !== undefined) {
-        road.contents.selectedSubjects[semester].splice(
-          index,
-          deleteCount,
-          item,
-        );
-      } else {
-        road.contents.selectedSubjects[semester].splice(index, deleteCount);
-      }
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "all", save: true, roadID });
+      this.mutateRoad(roadID, "all", (road) => {
+        const bucket = road.contents.selectedSubjects[semester];
+        if (item !== undefined) {
+          bucket.splice(index, deleteCount, item);
+        } else {
+          bucket.splice(index, deleteCount);
+        }
+      });
     },
 
-    /** Low-level class move: mutate + notify, no history recording. */
+    /**
+     * Low-level class move: to the end of `toSemester`, or to `toIndex`
+     * (undo reinserts at the original index). No history recording.
+     */
     moveClassRaw(
       roadID: string,
       fromSemester: number,
       fromIndex: number,
       toSemester: number,
+      toIndex?: number,
     ) {
-      roadID = this.liveRoadKey(roadID);
-      const road = this.roads[roadID];
-      if (road === undefined) {
-        return;
-      }
-      const [moved] = road.contents.selectedSubjects[fromSemester].splice(
-        fromIndex,
-        1,
-      );
-      if (moved === undefined) {
-        return;
-      }
-      moved.semester = toSemester;
-      markPlaced(moved.subject_id, toSemester);
-      road.contents.selectedSubjects[toSemester].push(moved);
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "all", save: true, roadID });
+      this.mutateRoad(roadID, "all", (road) => {
+        const [moved] = road.contents.selectedSubjects[fromSemester].splice(
+          fromIndex,
+          1,
+        );
+        if (moved === undefined) {
+          return false;
+        }
+        moved.semester = toSemester;
+        markPlaced(moved.subject_id, toSemester);
+        const target = road.contents.selectedSubjects[toSemester];
+        target.splice(toIndex ?? target.length, 0, moved);
+      });
     },
 
     /** True, with a toast, for a road that hasn't loaded: an edit there
@@ -270,9 +284,13 @@ export const useCourseDataStore = defineStore("courseData", {
       }
       const semester = newClass.semester;
       markPlaced(newClass.subject_id, semester);
-      this.roads[roadID].contents.selectedSubjects[semester].push(newClass);
-      this.roads[roadID].changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "all", save: true, roadID });
+      this.spliceClassRaw(
+        roadID,
+        semester,
+        this.roads[roadID].contents.selectedSubjects[semester].length,
+        0,
+        newClass,
+      );
       const index =
         this.roads[roadID].contents.selectedSubjects[semester].length - 1;
       const snapshot = clone(newClass);
@@ -303,9 +321,7 @@ export const useCourseDataStore = defineStore("courseData", {
         // re-added): a second copy would duplicate a v-for key.
         return;
       }
-      this.roads[roadID].contents.coursesOfStudy.push(event);
-      this.roads[roadID].changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: event, save: true, roadID });
+      this.addReqRaw(roadID, event);
       history.record(
         `Added ${useAuditStore().programTitle(event)}`,
         () => this.removeReqRaw(roadID, event),
@@ -315,34 +331,31 @@ export const useCourseDataStore = defineStore("courseData", {
     },
 
     addReqRaw(roadID: string, event: string) {
-      roadID = this.liveRoadKey(roadID);
-      const road = this.roads[roadID];
-      if (road === undefined) {
-        return;
-      }
-      road.contents.coursesOfStudy.push(event);
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: event, save: true, roadID });
+      this.mutateRoad(roadID, event, (road) => {
+        road.contents.coursesOfStudy.push(event);
+      });
     },
 
     removeReqRaw(roadID: string, event: string) {
-      roadID = this.liveRoadKey(roadID);
-      const road = this.roads[roadID];
-      if (road === undefined) {
-        return;
-      }
-      const reqIndex = road.contents.coursesOfStudy.indexOf(event);
-      if (reqIndex === -1) {
-        return;
-      }
-      road.contents.coursesOfStudy.splice(reqIndex, 1);
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "none", save: true, roadID });
+      this.mutateRoad(roadID, "none", (road) => {
+        const reqIndex = road.contents.coursesOfStudy.indexOf(event);
+        if (reqIndex === -1) {
+          return false;
+        }
+        road.contents.coursesOfStudy.splice(reqIndex, 1);
+      });
     },
 
     migrateOldSubjects(roadID: string) {
-      migrateOldSubjects(this.roads[roadID], this.catalog);
-      this.notifyRoadChange({ fulfillment: "all", save: true });
+      const road = this.roads[roadID];
+      // Most loads renumber nothing: only a real change re-audits and saves.
+      if (road !== undefined && migrateOldSubjects(road, this.catalog)) {
+        this.notifyRoadChange({
+          fulfillment: roadID === this.activeRoad ? "all" : "none",
+          save: true,
+          roadID,
+        });
+      }
     },
 
     allowCookies() {
@@ -425,25 +438,19 @@ export const useCourseDataStore = defineStore("courseData", {
         before[attr] = editingRec[attr];
         after[attr] = source[attr];
       }
-      const apply = (vals: Record<string, unknown>) => {
-        const r = this.roads[this.liveRoadKey(roadID)];
-        const cls = r?.contents.selectedSubjects[semester]?.[
-          classIndex
-        ] as unknown as Record<string, unknown> | undefined;
-        if (cls === undefined) {
-          return;
-        }
-        for (const attr of attrs) {
-          cls[attr] = vals[attr];
-        }
-        cls.units = vals.units;
-        r!.changed = formatFireroadDate();
-        this.notifyRoadChange({
-          fulfillment: "all",
-          save: true,
-          roadID: this.liveRoadKey(roadID),
+      const apply = (vals: Record<string, unknown>) =>
+        this.mutateRoad(roadID, "all", (road) => {
+          const cls = road.contents.selectedSubjects[semester]?.[
+            classIndex
+          ] as unknown as Record<string, unknown> | undefined;
+          if (cls === undefined) {
+            return false;
+          }
+          for (const attr of attrs) {
+            cls[attr] = vals[attr];
+          }
+          cls.units = vals.units;
         });
-      };
       apply(after);
       this.customClassEditing = undefined;
       history.record(
@@ -471,37 +478,16 @@ export const useCourseDataStore = defineStore("courseData", {
       history.record(
         `Moved ${currentClass.subject_id} to ${bucketName(semester)}`,
         () =>
-          this.moveBackRaw(roadID, semester, toIndex, fromSemester, classIndex),
+          this.moveClassRaw(
+            roadID,
+            semester,
+            toIndex,
+            fromSemester,
+            classIndex,
+          ),
         () => this.moveClassRaw(roadID, fromSemester, classIndex, semester),
         roadID,
       );
-    },
-
-    /** Inverse of moveClassRaw: reinsert at the original index. */
-    moveBackRaw(
-      roadID: string,
-      fromSemester: number,
-      fromIndex: number,
-      toSemester: number,
-      toIndex: number,
-    ) {
-      roadID = this.liveRoadKey(roadID);
-      const road = this.roads[roadID];
-      if (road === undefined) {
-        return;
-      }
-      const [moved] = road.contents.selectedSubjects[fromSemester].splice(
-        fromIndex,
-        1,
-      );
-      if (moved === undefined) {
-        return;
-      }
-      moved.semester = toSemester;
-      markPlaced(moved.subject_id, toSemester);
-      road.contents.selectedSubjects[toSemester].splice(toIndex, 0, moved);
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "all", save: true, roadID });
     },
 
     /**
@@ -514,20 +500,12 @@ export const useCourseDataStore = defineStore("courseData", {
       classIndex: number,
       override: boolean,
     ) {
-      const road = this.roads[this.liveRoadKey(roadID)];
-      if (road === undefined) {
-        return;
-      }
-      const cls = road.contents.selectedSubjects[semester]?.[classIndex];
-      if (cls === undefined) {
-        return;
-      }
-      cls.overrideWarnings = override;
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({
-        fulfillment: "all",
-        save: true,
-        roadID: this.liveRoadKey(roadID),
+      this.mutateRoad(roadID, "all", (road) => {
+        const cls = road.contents.selectedSubjects[semester]?.[classIndex];
+        if (cls === undefined) {
+          return false;
+        }
+        cls.overrideWarnings = override;
       });
     },
 
@@ -577,20 +555,12 @@ export const useCourseDataStore = defineStore("courseData", {
       uniqueKey: string,
       value: ProgressAssertion | undefined,
     ) {
-      const road = this.roads[this.liveRoadKey(roadID)];
-      if (road === undefined) {
-        return;
-      }
-      if (value === undefined) {
-        delete road.contents.progressAssertions[uniqueKey];
-      } else {
-        road.contents.progressAssertions[uniqueKey] = clone(value);
-      }
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({
-        fulfillment: "all",
-        save: true,
-        roadID: this.liveRoadKey(roadID),
+      this.mutateRoad(roadID, "all", (road) => {
+        if (value === undefined) {
+          delete road.contents.progressAssertions[uniqueKey];
+        } else {
+          road.contents.progressAssertions[uniqueKey] = clone(value);
+        }
       });
     },
 
@@ -866,14 +836,9 @@ export const useCourseDataStore = defineStore("courseData", {
     },
 
     setRoadNameRaw(id: string, name: string) {
-      id = this.liveRoadKey(id);
-      const road = this.roads[id];
-      if (road === undefined) {
-        return;
-      }
-      road.name = name;
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({ fulfillment: "none", save: true, roadID: id });
+      this.mutateRoad(id, "none", (road) => {
+        road.name = name;
+      });
     },
 
     /** The catalog is read-only and replaced wholesale, so it skips deep
@@ -893,20 +858,12 @@ export const useCourseDataStore = defineStore("courseData", {
       listID: string,
       value: number | undefined,
     ) {
-      const road = this.roads[this.liveRoadKey(roadID)];
-      if (road === undefined) {
-        return;
-      }
-      if (value === undefined) {
-        delete road.contents.progressOverrides[listID];
-      } else {
-        road.contents.progressOverrides[listID] = value;
-      }
-      road.changed = formatFireroadDate();
-      this.notifyRoadChange({
-        fulfillment: "all",
-        save: true,
-        roadID: this.liveRoadKey(roadID),
+      this.mutateRoad(roadID, "all", (road) => {
+        if (value === undefined) {
+          delete road.contents.progressOverrides[listID];
+        } else {
+          road.contents.progressOverrides[listID] = value;
+        }
       });
     },
 
@@ -1001,28 +958,24 @@ export const useCourseDataStore = defineStore("courseData", {
       this.$patch(clean as never);
     },
 
-    queueRoadMigration(roadID: string) {
-      this.roadsToMigrate.push(roadID);
-    },
-
-    clearMigrationQueue() {
-      this.roadsToMigrate = [];
-    },
-
     setThemeMode(mode: ThemeMode) {
       this.themeMode = mode;
+      persistSetting("themeMode", mode);
     },
 
     setPanelSide(side: PanelSide) {
       this.panelSide = side;
+      persistSetting("panelSide", side);
     },
 
     setRoadLayout(layout: RoadLayout) {
       this.roadLayout = layout;
+      persistSetting("roadLayout", layout);
     },
 
     setPrereqHighlight(mode: PrereqHighlight) {
       this.prereqHighlight = mode;
+      persistSetting("prereqHighlight", mode);
     },
 
     /* Catalog: fetched by queries/catalog.ts, applied here */
@@ -1036,7 +989,7 @@ export const useCourseDataStore = defineStore("courseData", {
       for (const roadID of this.roadsToMigrate) {
         this.migrateOldSubjects(roadID);
       }
-      this.clearMigrationQueue();
+      this.roadsToMigrate = [];
     },
 
     waitAndMigrateOldSubjects(roadID: string) {
@@ -1044,7 +997,7 @@ export const useCourseDataStore = defineStore("courseData", {
         this.migrateOldSubjects(roadID);
       } else {
         // Queued until applyCatalog drains it once the catalog lands.
-        this.queueRoadMigration(roadID);
+        this.roadsToMigrate.push(roadID);
       }
     },
 
@@ -1092,3 +1045,6 @@ setHistoryRoadFocus((roadID) => {
     store.setActiveRoad(live);
   }
 });
+
+// Every storage write checks consent against this store's answer.
+setConsentSource(() => useCourseDataStore().cookiesAllowed);

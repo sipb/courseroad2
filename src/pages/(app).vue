@@ -235,11 +235,9 @@ watch(
   () => store.activeRoad,
   (newRoad) => {
     if (store.unretrieved.indexOf(newRoad) >= 0 && !auth.gettingUserData) {
-      // retrieveRoad marks the road retrieved itself on success; this just
-      // needs to run the audit once the fetch lands.
-      void auth.retrieveRoad(newRoad).then(() => {
-        auditStore.updateFulfillment("all");
-      });
+      // retrieveRoad's setRoad notifies "all" for the (now active) road,
+      // which runs the audit once the fetch lands.
+      void auth.retrieveRoad(newRoad);
     } else if (newRoad !== "") {
       auditStore.updateFulfillment("all");
     }
@@ -421,7 +419,7 @@ onMounted(() => {
 });
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (store.cookiesAllowed && auth.loggedIn) {
+  if (auth.loggedIn) {
     savePersistedStore(store);
   }
   // A logged-out edit inside the save debounce would die with the tab.

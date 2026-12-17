@@ -84,7 +84,7 @@ export const useAppBootLoader = defineBasicLoader(async (to) => {
     // Save the advanced value so the next advance starts from this term.
     const advanced = advanceSavedSemester(savedSemester);
     store.setCurrentSemester(advanced);
-    if (advanced !== savedSemester && store.cookiesAllowed) {
+    if (advanced !== savedSemester) {
       persistCurrentSemester(advanced);
     }
   }

@@ -40,6 +40,9 @@ import { persistCurrentSemester, sanitizeRoadMap } from "../lib/persistedStore";
 import type { RoadToSend } from "../lib/fireroad";
 import { NoAuthError } from "../lib/fireroad";
 import { fireroad, setFireroadToken } from "./fireroadClient";
+import { clearExplorationSnapshot } from "../lib/connections/persist";
+import { cookies } from "../lib/cookies";
+import { clearPersistedQueryCache } from "../queries/catalog";
 import { useAuditStore } from "./audit";
 import { useCourseDataStore } from "./courseData";
 import { useFavoritesStore } from "./favorites";
@@ -72,11 +75,8 @@ function isAuthFailure(err: unknown): boolean {
 
 /** Set the current semester and keep it across reloads (with consent). */
 function applySemester(sem: number): void {
-  const courseData = useCourseDataStore();
-  courseData.setCurrentSemester(sem);
-  if (courseData.cookiesAllowed) {
-    persistCurrentSemester(sem);
-  }
+  useCourseDataStore().setCurrentSemester(sem);
+  persistCurrentSemester(sem);
 }
 
 /** Road keys with a save in flight. A second save of a road waits for the
@@ -161,17 +161,13 @@ export const useAuthStore = defineStore("auth", {
 
     loginUser() {
       window.location.href = fireroad.loginUrl(import.meta.env.VITE_URL);
-      if (this.cookiesAllowed) {
-        writeValue(STORAGE_KEYS.hasLoggedIn, "true");
-      }
+      writeValue(STORAGE_KEYS.hasLoggedIn, "true");
     },
 
     logoutUser() {
       removeValue(STORAGE_KEYS.accessInfo);
       clearAppStorage();
-      if (this.cookiesAllowed) {
-        writeValue(STORAGE_KEYS.hasLoggedIn, "false");
-      }
+      writeValue(STORAGE_KEYS.hasLoggedIn, "false");
       this.loggedIn = false;
       this.accessInfo = undefined;
       setFireroadToken(undefined);
@@ -184,11 +180,7 @@ export const useAuthStore = defineStore("auth", {
      * clicked); without it that login ended at the next reload.
      */
     persistLogin() {
-      if (
-        !this.cookiesAllowed ||
-        this.accessInfo === undefined ||
-        this.loginExpiresAt === undefined
-      ) {
+      if (this.accessInfo === undefined || this.loginExpiresAt === undefined) {
         return;
       }
       writeValue(
@@ -197,6 +189,30 @@ export const useAuthStore = defineStore("auth", {
         this.loginExpiresAt - Date.now(),
       );
       writeValue(STORAGE_KEYS.hasLoggedIn, "true");
+    },
+
+    /** The banner's accept: record it, then write everything the consent
+     *  rule held back until now (roads, a login made before answering). */
+    grantStorageConsent() {
+      useCourseDataStore().allowCookies();
+      writeValue(STORAGE_KEYS.consent, "true");
+      this.saveLocal();
+      this.persistLogin();
+    },
+
+    /** The banner's opt-out: everything stored goes, including unsynced
+     *  logged-out roads that a logout or version reset would keep. */
+    declineStorage() {
+      useCourseDataStore().disallowCookies();
+      clearAppStorage({ alsoWipeUnsyncedRoads: true });
+      clearExplorationSnapshot();
+      void clearPersistedQueryCache();
+      // The app no longer stores state in cookies, but a browser carrying
+      // some from an older version should not keep them.
+      for (const key of cookies.keys()) {
+        cookies.remove(key);
+      }
+      writeValue(STORAGE_KEYS.consent, "optout");
     },
 
     setAccessInfo(accessInfo: AccessInfo | undefined) {
@@ -698,9 +714,7 @@ export const useAuthStore = defineStore("auth", {
     saveLocal() {
       const store = useCourseDataStore();
       this.currentlySaving = true;
-      if (this.cookiesAllowed) {
-        writeValue(STORAGE_KEYS.newRoads, this.getNewRoadData());
-      }
+      writeValue(STORAGE_KEYS.newRoads, this.getNewRoadData());
       for (const roadID in store.roads) {
         store.setRoadProp({
           id: roadID,

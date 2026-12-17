@@ -25,7 +25,7 @@ vi.mock("../../../src/stores/fireroadClient", () => {
 import {
   APP_VERSION,
   STORAGE_KEYS,
-  writeValue,
+  migrateValue,
 } from "../../../src/lib/appStorage";
 import { useAuthStore } from "../../../src/stores/auth";
 import { useCourseDataStore } from "../../../src/stores/courseData";
@@ -70,7 +70,7 @@ beforeEach(() => {
   }
   discardUserPrefetch();
   localStorage.clear();
-  writeValue(STORAGE_KEYS.accessInfo, { access_token: "t" });
+  migrateValue(STORAGE_KEYS.accessInfo, { access_token: "t" });
   respondNormally();
 });
 
@@ -100,7 +100,7 @@ describe("prefetchUserData: when it starts", () => {
   });
 
   it("does nothing when a version change is about to drop the login", () => {
-    writeValue(STORAGE_KEYS.versionNumber, `${APP_VERSION}-old`);
+    migrateValue(STORAGE_KEYS.versionNumber, `${APP_VERSION}-old`);
 
     prefetchUserData("100");
 

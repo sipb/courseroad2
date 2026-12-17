@@ -299,7 +299,7 @@ import BaseChip from "../../design/components/BaseChip.vue";
 import BaseIcon from "../../design/components/BaseIcon.vue";
 import BaseTooltip from "../../design/components/BaseTooltip.vue";
 import TermPicker from "./TermPicker.vue";
-import { usePanelFoldFocus } from "../../composables/usePanelFoldFocus";
+import { usePanelFold } from "../../composables/usePanelFold";
 import "../../design/components/rail.css";
 import { courseColor, courseColorStyle } from "../../lib/colors";
 import { subjectReportedHours } from "../../lib/hours";
@@ -307,7 +307,6 @@ import { offeredSeasonNames } from "../../lib/offering";
 import { useConnectionsStore, type NodeView } from "../../stores/connections";
 import { useCourseDataStore } from "../../stores/courseData";
 import type { RankedNeighbor } from "../../lib/connections/rank";
-import { panelCollapsed, setPanelCollapsed } from "../../stores/panelCollapsed";
 
 const props = defineProps<{ foldable: boolean }>();
 
@@ -321,26 +320,16 @@ const courseData = useCourseDataStore();
 
 /** Below 860px the panel is a sheet, so no fold. A selection or a pending
     placement holds it open, like a class detail on the plan. */
-const railShown = computed(
-  () =>
-    props.foldable &&
-    panelCollapsed.value &&
-    store.selectedId === undefined &&
-    store.placementRequest === undefined,
-);
-const panelIcon = computed(() =>
-  courseData.panelSide === "right" ? "panelRight" : "panelLeft",
-);
-const panelEl = useTemplateRef<HTMLElement>("panelEl");
-usePanelFoldFocus(panelEl, railShown);
-function toggleFold(collapsed: boolean) {
-  // What holds the panel open has to go too, or Hide changes nothing.
-  if (collapsed) {
+const { railShown, panelIcon, toggleFold } = usePanelFold({
+  panelEl: useTemplateRef<HTMLElement>("panelEl"),
+  foldable: () => props.foldable,
+  holdOpen: () =>
+    store.selectedId !== undefined || store.placementRequest !== undefined,
+  release: () => {
     store.cancelPlacement();
     store.select(undefined);
-  }
-  setPanelCollapsed(collapsed);
-}
+  },
+});
 
 const subject = computed(() => store.selectedSubject);
 const neighbors = computed<RankedNeighbor[]>(() => store.rankedNeighbors);

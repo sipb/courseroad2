@@ -14,7 +14,13 @@
  * and clears localStorage when its versionNumber cookie is missing.
  */
 
-import { APP_VERSION, STORAGE_KEYS, readValue, writeValue } from "./appStorage";
+import {
+  APP_VERSION,
+  STORAGE_KEYS,
+  migrateValue,
+  readValue,
+  writeValue,
+} from "./appStorage";
 import { cookies } from "./cookies";
 import { sanitizeRoadMap } from "./persistedStore";
 
@@ -32,19 +38,19 @@ export function migrateLegacyCookies(): void {
   for (const key of STRING_KEYS) {
     const value = cookies.get(key);
     if (typeof value === "string" && value !== "") {
-      writeValue(key, value);
+      migrateValue(key, value);
     }
   }
 
   // Logged-out roads: validated exactly as the cookie path validated them.
   const roads = sanitizeRoadMap(cookies.get(STORAGE_KEYS.newRoads));
   if (roads !== undefined && Object.keys(roads).length > 0) {
-    writeValue(STORAGE_KEYS.newRoads, roads);
+    migrateValue(STORAGE_KEYS.newRoads, roads);
   }
 
   // Written from the constant, never from the cookie: a planted mismatch
   // would trigger the local-state reset on the next boot.
-  writeValue(STORAGE_KEYS.versionNumber, APP_VERSION);
+  migrateValue(STORAGE_KEYS.versionNumber, APP_VERSION);
 
   // accessInfo, hasLoggedIn, consent and tab ids are not carried over.
 

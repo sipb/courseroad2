@@ -50,12 +50,28 @@ export interface WarningContext {
   now?: Date;
 }
 
+/** The bucket-level subject windows every card in bucket `index` checks against. */
+interface BucketWindows {
+  /** Everything in earlier buckets. */
+  before: SelectedSubject[];
+  /** Earlier buckets plus this one (coreqs). */
+  concurrent: SelectedSubject[];
+}
+
+function bucketWindows(
+  selectedSubjects: SelectedSubject[][],
+  index: number,
+): BucketWindows {
+  const before = flatten(selectedSubjects.slice(0, index));
+  return { before, concurrent: before.concat(selectedSubjects[index]) };
+}
+
 /** Subjects available "concurrently" for coreq checking: this bucket and all before it. */
 export function concurrentSubjects(
   selectedSubjects: SelectedSubject[][],
   index: number,
 ): SelectedSubject[] {
-  return flatten(selectedSubjects.slice(0, index + 1));
+  return bucketWindows(selectedSubjects, index).concurrent;
 }
 
 /**
@@ -68,11 +84,11 @@ export function previousSubjects(
   selectedSubjects: SelectedSubject[][],
   index: number,
   subj: Subject,
+  before: SelectedSubject[] = flatten(selectedSubjects.slice(0, index)),
 ): SelectedSubject[] {
   const subjInQuarter2 =
     subj.quarter_information !== undefined &&
     subj.quarter_information.split(",")[0] === "1";
-  const beforeThisSemester = flatten(selectedSubjects.slice(0, index));
   const previousQuarter = selectedSubjects[index].filter((s) => {
     const subj2 = catalog.subjectsInfo[catalog.subjectsIndex[s.subject_id]];
     let inPreviousQuarter = false;
@@ -85,7 +101,7 @@ export function previousSubjects(
     }
     return inPreviousQuarter;
   });
-  return beforeThisSemester.concat(previousQuarter);
+  return before.concat(previousQuarter);
 }
 
 interface UnmetResult {
@@ -128,6 +144,7 @@ function smallestUnmet(node: ParsedRequirement | ParsedLeaf): UnmetResult {
 export function subjectWarnings(
   classItem: SelectedSubject,
   ctx: WarningContext,
+  windows: BucketWindows = bucketWindows(ctx.selectedSubjects, ctx.index),
 ): string[] {
   const warnings: string[] = [];
   if (classItem.public === false) {
@@ -147,8 +164,14 @@ export function subjectWarnings(
     if (prereqString !== undefined) {
       const prereqWindow =
         index > 0
-          ? previousSubjects(catalog, selectedSubjects, index, subj)
-          : concurrentSubjects(selectedSubjects, index);
+          ? previousSubjects(
+              catalog,
+              selectedSubjects,
+              index,
+              subj,
+              windows.before,
+            )
+          : windows.concurrent;
       prereqsfulfilled = reqsFulfilled(catalog, prereqString, prereqWindow);
       if (!prereqsfulfilled) {
         // Same window as the check above, as one bucket, so the named set
@@ -164,11 +187,7 @@ export function subjectWarnings(
       }
     }
     if (coreqString !== undefined) {
-      coreqsfulfilled = reqsFulfilled(
-        catalog,
-        coreqString,
-        concurrentSubjects(selectedSubjects, index),
-      );
+      coreqsfulfilled = reqsFulfilled(catalog, coreqString, windows.concurrent);
     }
     if (subj.either_prereq_or_coreq) {
       if (!(prereqsfulfilled || coreqsfulfilled)) {
@@ -239,7 +258,8 @@ export function subjectWarnings(
 
 /** Warnings for every subject in bucket `index`, in order. */
 export function semesterWarnings(ctx: WarningContext): string[][] {
+  const windows = bucketWindows(ctx.selectedSubjects, ctx.index);
   return ctx.selectedSubjects[ctx.index].map((classItem) =>
-    subjectWarnings(classItem, ctx),
+    subjectWarnings(classItem, ctx, windows),
   );
 }

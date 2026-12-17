@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claimTabID, getAgent, randomTabID } from "../../../src/lib/agent";
-import { STORAGE_KEYS, readValue } from "../../../src/lib/appStorage";
+import {
+  STORAGE_KEYS,
+  readValue,
+  setConsentSource,
+} from "../../../src/lib/appStorage";
 import { storedEntry } from "./fixtures";
 
 /**
@@ -9,7 +13,11 @@ import { storedEntry } from "./fixtures";
  * conflict dialog, so its shape is a frozen surface.
  */
 
+// Storage mechanics, not the consent rule: consent is granted.
+beforeEach(() => setConsentSource(() => true));
+
 afterEach(() => {
+  setConsentSource(() => undefined);
   sessionStorage.clear();
   localStorage.clear();
 });

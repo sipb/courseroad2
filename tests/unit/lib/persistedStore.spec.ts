@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_PANEL_SIDE,
   DEFAULT_THEME_MODE,
@@ -17,7 +17,11 @@ import {
   sanitizePersistedStore,
   sanitizeRoadMap,
 } from "../../../src/lib/persistedStore";
-import { STORAGE_KEYS, writeValue } from "../../../src/lib/appStorage";
+import {
+  STORAGE_KEYS,
+  setConsentSource,
+  writeValue,
+} from "../../../src/lib/appStorage";
 import { placed } from "./fixtures";
 
 function roadBlob(extra: Record<string, unknown> = {}) {
@@ -36,7 +40,11 @@ function roadBlob(extra: Record<string, unknown> = {}) {
   };
 }
 
+// Storage mechanics, not the consent rule: consent is granted.
+beforeEach(() => setConsentSource(() => true));
+
 afterEach(() => {
+  setConsentSource(() => undefined);
   localStorage.clear();
 });
 

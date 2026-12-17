@@ -15,7 +15,12 @@ import type {
   Subject,
 } from "./types";
 import { semesterInformation, subjectTotalHours } from "./hours";
-import { NUM_SEMESTERS, scheduledSemester, semesterType } from "./offering";
+import {
+  NUM_SEMESTERS,
+  offeredInSemesterType,
+  scheduledSemester,
+  semesterType,
+} from "./offering";
 import { REQUIREMENT_TOKENS } from "./commandTokens";
 
 /** An attribute requirement we know how to suggest classes for. */
@@ -125,12 +130,38 @@ export function openAttributeGaps(
   return gaps;
 }
 
-/** Whether a subject is offered in a given season ("Fall"/"IAP"/"Spring"). */
-function offeredInSeason(subject: Subject, season: string): boolean {
-  if (season === "Fall") return Boolean(subject.offered_fall);
-  if (season === "IAP") return Boolean(subject.offered_IAP);
-  if (season === "Spring") return Boolean(subject.offered_spring);
-  return false;
+/**
+ * Per catalog: "attribute@season" -> current subjects that fill the gap and
+ * run that season, best-rated first. Those checks never change with the
+ * road, so each list is built once and suggestions only walk it.
+ */
+const candidateLists = new WeakMap<Subject[], Map<string, Subject[]>>();
+
+function rankedCandidates(
+  catalog: CatalogView,
+  attribute: string,
+  targetIndex: number,
+): Subject[] {
+  let lists = candidateLists.get(catalog.subjectsInfo);
+  if (lists === undefined) {
+    lists = new Map();
+    candidateLists.set(catalog.subjectsInfo, lists);
+  }
+  const key = `${attribute}@${semesterType(targetIndex)}`;
+  let list = lists.get(key);
+  if (list === undefined) {
+    const gapDef = ATTRIBUTE_GAPS[attribute];
+    list = catalog.subjectsInfo
+      .filter(
+        (subject) =>
+          !subject.is_historical &&
+          gapDef.matches(subject) &&
+          offeredInSemesterType(subject, targetIndex),
+      )
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    lists.set(key, list);
+  }
+  return list;
 }
 
 export interface SuggestionContext {
@@ -185,22 +216,20 @@ export function buildSuggestions(ctx: SuggestionContext): Suggestion[] {
     if (gapDef === undefined) {
       continue;
     }
-    const candidates: SuggestedClass[] = ctx.catalog.subjectsInfo
-      .filter(
-        (subject) =>
-          !subject.is_historical &&
-          !onRoad.has(subject.subject_id) &&
-          gapDef.matches(subject) &&
-          offeredInSeason(subject, season) &&
-          subjectTotalHours(subject) <= headroom,
-      )
-      .map((subject) => ({
-        subject,
-        rating: subject.rating,
-        hours: subjectTotalHours(subject),
-      }))
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-      .slice(0, 5);
+    const candidates: SuggestedClass[] = [];
+    for (const subject of rankedCandidates(
+      ctx.catalog,
+      attribute,
+      targetIndex,
+    )) {
+      if (candidates.length === 5) {
+        break;
+      }
+      const hours = subjectTotalHours(subject);
+      if (!onRoad.has(subject.subject_id) && hours <= headroom) {
+        candidates.push({ subject, rating: subject.rating, hours });
+      }
+    }
 
     if (candidates.length === 0) {
       continue;

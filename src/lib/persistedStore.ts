@@ -13,7 +13,12 @@ import type {
   Subject,
 } from "./types";
 import { flatten } from "./types";
-import { STORAGE_KEYS, readValue } from "./appStorage";
+import {
+  STORAGE_KEYS,
+  readValue,
+  storageAllowed,
+  type StorageClass,
+} from "./appStorage";
 import { isCustomColor } from "./colors";
 import { formatFireroadDate } from "./dates";
 import { getSimpleSelectedSubjects, reconcileManualProgress } from "./roads";
@@ -364,11 +369,33 @@ export function loadPersistedStore(): Record<string, unknown> | undefined {
   }
 }
 
+let blobCache:
+  | { raw: string | null; parsed: Record<string, unknown> | undefined }
+  | undefined;
+
+/**
+ * The snapshot for read-only lookups of single values, parsed once per
+ * stored string: boot reads several settings off a blob that can run to
+ * megabytes. Callers must not mutate the result.
+ */
+function peekPersistedStore(): Readonly<Record<string, unknown>> | undefined {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(PERSISTED_STORE_KEY);
+  } catch {
+    return undefined;
+  }
+  if (blobCache?.raw !== raw) {
+    blobCache = { raw, parsed: parsePersistedBlob(raw) };
+  }
+  return blobCache.parsed;
+}
+
 /** A setting's stored value, or undefined when absent or invalid. */
 function storedSetting<K extends SettingKey>(
   key: K,
 ): SettingValue<K> | undefined {
-  const stored = loadPersistedStore()?.[key];
+  const stored = peekPersistedStore()?.[key];
   return isSettingValue(key, stored) ? stored : undefined;
 }
 
@@ -376,7 +403,13 @@ function storedSetting<K extends SettingKey>(
  * Single-key mid-session write. Not through savePersistedStore, which
  * strips catalog descriptions on the assumption the page is closing.
  */
-function writeToBlob(update: (blob: Record<string, unknown>) => void): void {
+function writeToBlob(
+  kind: StorageClass,
+  update: (blob: Record<string, unknown>) => void,
+): void {
+  if (!storageAllowed(kind)) {
+    return;
+  }
   try {
     const blob =
       parsePersistedBlob(localStorage.getItem(PERSISTED_STORE_KEY)) ?? {};
@@ -391,7 +424,9 @@ export function persistSetting<K extends SettingKey>(
   key: K,
   value: SettingValue<K>,
 ): void {
-  writeToBlob((blob) => {
+  // Written at once: the beforeunload snapshot only runs for logged-in
+  // students.
+  writeToBlob("pref", (blob) => {
     blob[key] = value;
     // A theme choice retires the legacy flag persistedThemeMode migrates.
     if (key === "themeMode") {
@@ -405,7 +440,7 @@ export function persistSetting<K extends SettingKey>(
  * flag) migrates to the equivalent explicit choice.
  */
 export function persistedThemeMode(): ThemeMode {
-  const legacy = loadPersistedStore()?.isDarkMode;
+  const legacy = peekPersistedStore()?.isDarkMode;
   return (
     storedSetting("themeMode") ??
     (typeof legacy === "boolean"
@@ -442,14 +477,14 @@ export function persistedPrereqHighlight(
 
 /** Logged out, this copy of the "I am a..." choice is the only one. */
 export function persistCurrentSemester(semester: number): void {
-  writeToBlob((blob) => {
+  writeToBlob("data", (blob) => {
     blob.currentSemester = semester;
   });
 }
 
 /** Boot-time read of the persisted semester; anything but a whole number in bucket range reads as absent. */
 export function persistedCurrentSemester(): number | undefined {
-  const stored = loadPersistedStore()?.currentSemester;
+  const stored = peekPersistedStore()?.currentSemester;
   if (
     typeof stored === "number" &&
     Number.isInteger(stored) &&
@@ -471,6 +506,9 @@ export function savePersistedStore(store: {
   $state: object;
   subjectsInfo: Subject[];
 }): void {
+  if (!storageAllowed("data")) {
+    return;
+  }
   const subjectsInfoNoDescriptions = store.subjectsInfo.map((x) => ({
     subject_id: x.subject_id,
     title: x.title,

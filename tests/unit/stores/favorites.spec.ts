@@ -18,7 +18,7 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
 import {
   STORAGE_KEYS,
   readValue,
-  writeValue,
+  migrateValue,
 } from "../../../src/lib/appStorage";
 import { useCourseDataStore } from "../../../src/stores/courseData";
 import { useAuthStore } from "../../../src/stores/auth";
@@ -84,7 +84,7 @@ describe("logged out", () => {
   });
 
   it("reads back what an earlier visit saved, ignoring junk", () => {
-    writeValue(STORAGE_KEYS.favorites, ["8.01", 42, null, "18.01"]);
+    migrateValue(STORAGE_KEYS.favorites, ["8.01", 42, null, "18.01"]);
     expect(useFavoritesStore().ids).toEqual(["8.01", "18.01"]);
   });
 });
@@ -114,7 +114,7 @@ describe("logged in", () => {
   });
 
   it("merges logged-out favorites in after the cloud's, once each", async () => {
-    writeValue(STORAGE_KEYS.favorites, ["6.1210", "18.01"]);
+    migrateValue(STORAGE_KEYS.favorites, ["6.1210", "18.01"]);
     cloudReturns(["18.01", "8.01"]);
     const favorites = useFavoritesStore();
 

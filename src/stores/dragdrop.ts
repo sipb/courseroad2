@@ -9,6 +9,7 @@
 
 import { reactive } from "vue";
 import { courseColorStyle } from "../lib/colors";
+import { prefersReducedMotion } from "../design/tokens";
 import type { Subject } from "../lib/types";
 import { NUM_SEMESTERS, type PlacementStatus } from "../lib/offering";
 import { useCourseDataStore } from "./courseData";
@@ -70,6 +71,20 @@ export function registerTermElement(
   } else {
     termElements.set(index, el);
   }
+}
+
+/** Scroll a term into view and flash it ("On your road: Fall ’26" jumps). */
+export function revealTerm(index: number): void {
+  const cell = termElements.get(index);
+  if (cell === undefined) {
+    return;
+  }
+  cell.scrollIntoView({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "center",
+  });
+  cell.classList.add("jump-flash");
+  setTimeout(() => cell.classList.remove("jump-flash"), 1200);
 }
 
 export function configureDrag(options: {

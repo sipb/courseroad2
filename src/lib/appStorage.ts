@@ -46,6 +46,57 @@ export const STORAGE_KEYS = {
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
+/**
+ * Keys that survive every clear, including opt-out, and are written
+ * regardless of consent. Clearing the migration or old-app marker would
+ * re-read a domain cookie this origin cannot delete. Consent and the
+ * Settings dot are answered once per browser.
+ */
+const DURABLE_KEYS: ReadonlySet<StorageKey> = new Set([
+  STORAGE_KEYS.migrated,
+  STORAGE_KEYS.consent,
+  STORAGE_KEYS.usedOldApp,
+  STORAGE_KEYS.seenSettingsNotice,
+]);
+
+/** Interface preferences and dismissals: kept before the student answers
+ *  the storage question, never after an opt-out. */
+const PREF_KEYS: ReadonlySet<StorageKey> = new Set([
+  STORAGE_KEYS.hideIAP,
+  STORAGE_KEYS.showFifthYear,
+  STORAGE_KEYS.collapsedTerms,
+  STORAGE_KEYS.panelCollapsed,
+  STORAGE_KEYS.hasOnboarded,
+  STORAGE_KEYS.dismissedMobileNotice,
+]);
+
+/**
+ * What storage may hold, by consent: "pref" (interface preferences, kept
+ * until an opt-out) or "data" (roads, login, notes; only after consent).
+ */
+export type StorageClass = "pref" | "data";
+
+let consentSource: () => boolean | undefined = () => undefined;
+
+/** Wire the live consent answer (true, false = opted out, undefined =
+ *  unanswered). The app store does this once. */
+export function setConsentSource(source: () => boolean | undefined): void {
+  consentSource = source;
+}
+
+/** The one consent rule every storage write goes through. */
+export function storageAllowed(kind: StorageClass): boolean {
+  const consent = consentSource();
+  return kind === "pref" ? consent !== false : consent === true;
+}
+
+function keyAllowed(key: StorageKey): boolean {
+  return (
+    DURABLE_KEYS.has(key) ||
+    storageAllowed(PREF_KEYS.has(key) ? "pref" : "data")
+  );
+}
+
 /** Envelope written for every entry, so expiry can be enforced on read. */
 interface Entry {
   v: unknown;
@@ -94,12 +145,29 @@ export function readValue<T>(key: StorageKey): T | undefined {
   return parsed.v as T;
 }
 
-/** Write a value, optionally expiring after `ttlMs`. Failures are ignored. */
+/**
+ * Write a value, optionally expiring after `ttlMs`, if consent allows
+ * this key (see storageAllowed). Failures are ignored.
+ */
 export function writeValue(
   key: StorageKey,
   value: unknown,
   ttlMs?: number,
 ): void {
+  if (keyAllowed(key)) {
+    writeEntry(key, value, ttlMs);
+  }
+}
+
+/**
+ * Write without the consent check. Only for carrying over what the student
+ * stored under the old cookie scheme (legacyStorage), before consent is known.
+ */
+export function migrateValue(key: StorageKey, value: unknown): void {
+  writeEntry(key, value);
+}
+
+function writeEntry(key: StorageKey, value: unknown, ttlMs?: number): void {
   const entry: Entry = {
     v: value,
     e: ttlMs === undefined ? 0 : Date.now() + ttlMs,
@@ -134,8 +202,11 @@ export function readRawFlag(key: StorageKey): boolean {
   }
 }
 
-/** Write a raw-string boolean flag (same legacy byte format). */
+/** Write a raw-string boolean flag (same legacy byte format), if consent allows. */
 export function writeRawFlag(key: StorageKey, value: boolean): void {
+  if (!keyAllowed(key)) {
+    return;
+  }
   try {
     localStorage.setItem(key, String(value));
   } catch {
@@ -161,18 +232,6 @@ export function hasRawValue(key: StorageKey): boolean {
 }
 
 /**
- * Keys that survive every clear, including opt-out. Clearing the migration
- * or old-app marker would re-read a domain cookie this origin cannot
- * delete. Consent and the Settings dot are answered once per browser.
- */
-const DURABLE_KEYS: readonly StorageKey[] = [
-  STORAGE_KEYS.migrated,
-  STORAGE_KEYS.consent,
-  STORAGE_KEYS.usedOldApp,
-  STORAGE_KEYS.seenSettingsNotice,
-];
-
-/**
  * Drop the app's user data (opt-out, logout, version reset). Unsynced
  * `newRoads` are the student's own work, so only an explicit opt-out
  * (`alsoWipeUnsyncedRoads`) removes them.
@@ -181,7 +240,7 @@ export function clearAppStorage(options?: {
   alsoWipeUnsyncedRoads?: boolean;
 }): void {
   for (const key of Object.values(STORAGE_KEYS)) {
-    if (DURABLE_KEYS.includes(key)) {
+    if (DURABLE_KEYS.has(key)) {
       continue;
     }
     if (

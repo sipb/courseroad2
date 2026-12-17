@@ -30,15 +30,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import BaseButton from "../../design/components/BaseButton.vue";
-import {
-  STORAGE_KEYS,
-  clearAppStorage,
-  readValue,
-  writeValue,
-} from "../../lib/appStorage";
-import { clearPersistedQueryCache } from "../../queries/catalog";
-import { clearExplorationSnapshot } from "../../lib/connections/persist";
-import { cookies } from "../../lib/cookies";
+import { STORAGE_KEYS, readValue } from "../../lib/appStorage";
 import { useAuthStore } from "../../stores/auth";
 import { useCourseDataStore } from "../../stores/courseData";
 
@@ -60,32 +52,17 @@ if (answer === "true") {
 
 const visible = computed(() => !dismissed.value);
 
+// Only the click flushes saves (grantStorageConsent): the stored-answer
+// path above runs before restoreFromStorage has hydrated the roads and
+// would overwrite the stored map with the empty default.
 function accept() {
-  store.allowCookies();
   dismissed.value = true;
-  writeValue(STORAGE_KEYS.consent, "true");
-  // Every save before this click was skipped by saveLocal's consent
-  // guard, so write now. Only the click path flushes: the stored-answer
-  // path above runs before restoreFromStorage has hydrated the roads and
-  // would overwrite the stored map with the empty default.
-  auth.saveLocal();
-  auth.persistLogin();
+  auth.grantStorageConsent();
 }
 
 function optOut() {
-  store.disallowCookies();
   dismissed.value = true;
-  // Opting out means everything gone, including unsynced logged-out
-  // roads that a mere logout or version reset would preserve.
-  clearAppStorage({ alsoWipeUnsyncedRoads: true });
-  clearExplorationSnapshot();
-  void clearPersistedQueryCache();
-  // The app no longer stores state in cookies, but a browser carrying
-  // some from an older version should not keep them.
-  for (const key of cookies.keys()) {
-    cookies.remove(key);
-  }
-  writeValue(STORAGE_KEYS.consent, "optout");
+  auth.declineStorage();
 }
 </script>
 

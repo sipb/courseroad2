@@ -218,7 +218,7 @@ import BaseIcon from "../../../design/components/BaseIcon.vue";
 import BasePopover from "../../../design/components/BasePopover.vue";
 import BaseTooltip from "../../../design/components/BaseTooltip.vue";
 import { useIsMobile } from "../../../composables/useIsMobile";
-import { usePanelFoldFocus } from "../../../composables/usePanelFoldFocus";
+import { usePanelFold } from "../../../composables/usePanelFold";
 import "../../../design/components/rail.css";
 import { useCatalogState, useSubjectsQuery } from "../../../queries/catalog";
 import { flatten } from "../../../lib/types";
@@ -264,19 +264,13 @@ const roads = computed(() => store.roads);
 const activeRoad = computed(() => store.activeRoad);
 const detailOpen = computed(() => store.classInfoStack.length > 0);
 /** Desktop only (phones show the panel as its own pane). A class detail
-    lives in the panel, so opening one unfolds it. */
-const railShown = computed(
-  () => panelCollapsed.value && !isMobile.value && !detailOpen.value,
-);
-const panelEl = useTemplateRef<HTMLElement>("panelEl");
-usePanelFoldFocus(panelEl, railShown);
-function toggleFold(collapsed: boolean) {
-  // An open detail holds the panel open, so Hide closes it too.
-  if (collapsed) {
-    store.clearClassInfoStack();
-  }
-  setPanelCollapsed(collapsed);
-}
+    lives in the panel, so opening one unfolds it; Hide closes it too. */
+const { railShown, panelIcon, toggleFold } = usePanelFold({
+  panelEl: useTemplateRef<HTMLElement>("panelEl"),
+  foldable: () => !isMobile.value,
+  holdOpen: () => detailOpen.value,
+  release: () => store.clearClassInfoStack(),
+});
 // A program added while folded (from the palette) would change nothing
 // visible, so the panel unfolds to show it.
 watch(
@@ -290,9 +284,6 @@ watch(
       setPanelCollapsed(false);
     }
   },
-);
-const panelIcon = computed(() =>
-  panelSide.value === "right" ? "panelRight" : "panelLeft",
 );
 // True while the active road is a blank placeholder awaiting its first
 // fetch (see auth.retrieveRoad), so it reads as loading rather than empty.

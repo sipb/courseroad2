@@ -64,6 +64,7 @@ import { toast } from "../design/toast";
 import { useSubjectsQuery } from "../queries/catalog";
 import { history } from "./history";
 import { useCourseDataStore } from "./courseData";
+import { storageAllowed } from "../lib/appStorage";
 import { useAuditStore } from "./audit";
 
 export type ConnectionsStatus =
@@ -211,7 +212,7 @@ export const useConnectionsStore = defineStore("connections", () => {
   // Per-tab snapshot so a reload keeps the exploration. Stored only after
   // consent is granted; otherwise memory only.
   const persistence: ConnectionsPersistence = new SessionConnectionsPersistence(
-    () => courseData.cookiesAllowed === true,
+    () => storageAllowed("data"),
   );
 
   const graph = shallowRef<GraphState>(emptyGraphState());
@@ -262,26 +263,6 @@ export const useConnectionsStore = defineStore("connections", () => {
 
   /* Derived context */
 
-  /** Subjects on the active road → planned/taken by their earliest bucket. */
-  const roadStatus = computed(() => {
-    const map = new Map<string, "planned" | "taken">();
-    const road = courseData.activeRoadObject;
-    if (road === undefined) {
-      return map;
-    }
-    const buckets = road.contents.selectedSubjects;
-    for (let bucket = 0; bucket < buckets.length; bucket++) {
-      const taken = bucket < courseData.currentSemester;
-      for (const placed of buckets[bucket]) {
-        const prev = map.get(placed.subject_id);
-        if (prev === undefined || (taken && prev === "planned")) {
-          map.set(placed.subject_id, taken ? "taken" : "planned");
-        }
-      }
-    }
-    return map;
-  });
-
   /** Subjects on the active road → their earliest bucket index. The grid
    *  layout's row for an on-road node. */
   const roadBucket = computed(() => {
@@ -297,6 +278,15 @@ export const useConnectionsStore = defineStore("connections", () => {
           map.set(placed.subject_id, bucket);
         }
       }
+    }
+    return map;
+  });
+
+  /** Subjects on the active road → planned/taken by their earliest bucket. */
+  const roadStatus = computed(() => {
+    const map = new Map<string, "planned" | "taken">();
+    for (const [id, bucket] of roadBucket.value) {
+      map.set(id, bucket < courseData.currentSemester ? "taken" : "planned");
     }
     return map;
   });
@@ -455,31 +445,28 @@ export const useConnectionsStore = defineStore("connections", () => {
     return { focus, nodeIds, edgeIds };
   });
 
-  const nodes = computed<NodeView[]>(() => {
+  type NodeBase = Omit<NodeView, "x" | "y" | "focused" | "hovered" | "dimmed">;
+
+  /** Node data that doesn't move with the pointer: rebuilt when the graph
+   *  or road changes, not on every hover or drag step. */
+  const nodeBases = computed<NodeBase[]>(() => {
     const e = engine;
     const catalog = courseData.catalog;
-    const hood = neighborhood.value;
-    const out: NodeView[] = [];
+    const out: NodeBase[] = [];
     for (const node of graph.value.nodes.values()) {
       const subject = getSubject(catalog, node.id);
       if (subject === undefined) {
         continue;
       }
-      const point = layout.value.positions.get(node.id) ?? { x: 0, y: 0 };
       const readiness = readinessFor(subject);
       out.push({
         id: node.id,
         subject,
-        x: point.x,
-        y: point.y,
         deptClass: courseColorClassFromId(node.id),
         color: courseColor(subject),
         anchor: node.anchor,
         landmark: node.anchor && seed.value.origin !== "road",
         pinned: graph.value.pinned.has(node.id),
-        focused: selectedId.value === node.id,
-        hovered: hoverId.value === node.id,
-        dimmed: hood !== undefined && !hood.nodeIds.has(node.id),
         status: roadStatus.value.get(node.id),
         requirementBadge: requirementBadge(subject),
         readiness,
@@ -493,6 +480,22 @@ export const useConnectionsStore = defineStore("connections", () => {
       });
     }
     return out;
+  });
+
+  const nodes = computed<NodeView[]>(() => {
+    const positions = layout.value.positions;
+    const hood = neighborhood.value;
+    return nodeBases.value.map((base) => {
+      const point = positions.get(base.id) ?? { x: 0, y: 0 };
+      return {
+        ...base,
+        x: point.x,
+        y: point.y,
+        focused: selectedId.value === base.id,
+        hovered: hoverId.value === base.id,
+        dimmed: hood !== undefined && !hood.nodeIds.has(base.id),
+      };
+    });
   });
 
   function edgeVisible(edge: GraphEdge): boolean {

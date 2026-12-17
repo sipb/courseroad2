@@ -7,7 +7,7 @@
 import { onBeforeUnmount, onMounted, watch } from "vue";
 
 import { applyThemeAttribute, resolveTheme } from "../design/tokens";
-import { persistSetting, type ThemeMode } from "../lib/persistedStore";
+import type { ThemeMode } from "../lib/persistedStore";
 import { useCourseDataStore } from "../stores/courseData";
 
 export function useTheme(): {
@@ -19,11 +19,6 @@ export function useTheme(): {
   function setThemeMode(mode: ThemeMode): void {
     store.setThemeMode(mode);
     applyThemeAttribute(resolveTheme(mode, store.systemPrefersDark));
-    // Written immediately: the beforeunload snapshot only runs for
-    // logged-in students.
-    if (store.cookiesAllowed) {
-      persistSetting("themeMode", mode);
-    }
   }
 
   /** The styleguide's preview control: flips between explicit light/dark, skipping system. */

@@ -176,7 +176,17 @@ export function hasMoreNeighbors(
   engine: EdgeEngine,
   nodeId: string,
 ): boolean {
-  return moreNeighborCount(state, engine, nodeId) > 0;
+  if (!state.nodes.has(nodeId)) {
+    return false;
+  }
+  // stops at the first hidden neighbor; this runs per node per view rebuild
+  const neighbors = engine.neighbors(nodeId);
+  for (let i = state.shownCount.get(nodeId) ?? 0; i < neighbors.length; i++) {
+    if (!state.removed.has(neighbors[i].id)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

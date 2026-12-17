@@ -50,11 +50,11 @@ import {
 import BaseSheet from "../../design/components/BaseSheet.vue";
 import { useTheme } from "../../composables/useTheme";
 import { useIsMobile } from "../../composables/useIsMobile";
-import {
-  persistSetting,
-  type SettingKey,
-  type SettingValue,
-  type ThemeMode,
+import type {
+  PanelSide,
+  PrereqHighlight,
+  RoadLayout,
+  ThemeMode,
 } from "../../lib/persistedStore";
 import { useCourseDataStore } from "../../stores/courseData";
 
@@ -82,22 +82,6 @@ interface Setting {
   disabledHint?: string;
 }
 
-/**
- * Apply a choice, then write it at once: the beforeunload snapshot only
- * runs for logged-in students.
- */
-function persisted<K extends SettingKey>(
-  key: K,
-  apply: (value: SettingValue<K>) => void,
-): (value: string) => void {
-  return (value) => {
-    apply(value as SettingValue<K>);
-    if (store.cookiesAllowed) {
-      persistSetting(key, value as SettingValue<K>);
-    }
-  };
-}
-
 function selectedDetail(setting: Setting): string {
   return setting.options.find((o) => o.value === setting.value)?.detail ?? "";
 }
@@ -107,7 +91,7 @@ const settings = computed<Setting[]>(() => [
     id: "roadLayout",
     label: "Plan layout",
     value: store.roadLayout,
-    set: persisted("roadLayout", store.setRoadLayout),
+    set: (value) => store.setRoadLayout(value as RoadLayout),
     options: [
       {
         value: "grid",
@@ -144,7 +128,7 @@ const settings = computed<Setting[]>(() => [
     id: "prereqHighlight",
     label: "Prerequisite highlight",
     value: store.prereqHighlight,
-    set: persisted("prereqHighlight", store.setPrereqHighlight),
+    set: (value) => store.setPrereqHighlight(value as PrereqHighlight),
     options: [
       {
         value: "hover",
@@ -171,7 +155,7 @@ const settings = computed<Setting[]>(() => [
     id: "panelSide",
     label: "Progress & connections panel",
     value: store.panelSide,
-    set: persisted("panelSide", store.setPanelSide),
+    set: (value) => store.setPanelSide(value as PanelSide),
     disabledHint: isMobile.value
       ? "Not available on mobile: one pane shows at a time either way."
       : undefined,
