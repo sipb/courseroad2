@@ -69,6 +69,46 @@ function isAuthFailure(err: unknown): boolean {
   return status === 401 || status === 403;
 }
 
+/** Road keys with a save in flight. A second save of a road waits for the
+ * first; sent at once, a new road (no server id yet) is created twice. */
+const savesInFlight = new Set<string>();
+
+/** Saves asked for while one was in flight, by key, with their override. */
+const savesAfterFlight = new Map<string, boolean>();
+
+/** Just past FireRoad's own modified date, so the next save reads as made
+ * from this copy however far this computer's clock is off. */
+function downloadedAfter(serverChanged: string | undefined): string {
+  // Only a date with an offset; a bare one would be read as local time.
+  if (
+    serverChanged !== undefined &&
+    /(Z|[+-]\d\d:?\d\d)$/.test(serverChanged)
+  ) {
+    const ms = Date.parse(serverChanged);
+    if (!Number.isNaN(ms)) {
+      // FireRoad keeps microseconds; +1ms keeps the rounding from landing
+      // before them.
+      return formatFireroadDate(new Date(ms + 1));
+    }
+  }
+  return formatFireroadDate();
+}
+
+/** FireRoad refuses `changed` before `downloaded`, which an edit made while
+ * the previous save was in flight would be once that save answers. */
+function changedForSend(road: Road): string {
+  const changed = Date.parse(road.changed);
+  const downloaded = Date.parse(road.downloaded);
+  if (
+    !Number.isNaN(changed) &&
+    !Number.isNaN(downloaded) &&
+    changed < downloaded
+  ) {
+    return road.downloaded;
+  }
+  return road.changed;
+}
+
 /** The save-failure toast on screen, so a run of failed saves shows one. */
 let saveIssueToast: string | undefined;
 
@@ -219,7 +259,11 @@ export const useAuthStore = defineStore("auth", {
             // from both).
             return roadData;
           }
-          roadData.data.file.downloaded = formatFireroadDate();
+          // Anchored to the server's date, not this clock: behind it, the
+          // first edit would come back as update_local and be replaced.
+          roadData.data.file.downloaded = downloadedAfter(
+            roadData.data.file.changed,
+          );
           roadData.data.file.changed = formatFireroadDate();
           sanitizeRoad(roadData.data.file);
           // An old-CourseRoad count edit: fix it here and push it back, so
@@ -421,6 +465,19 @@ export const useAuthStore = defineStore("auth", {
       }, SAVE_DEBOUNCE_MS);
     },
 
+    /**
+     * "Saving..." while any road has a save waiting or in flight, so one
+     * road's save finishing doesn't clear it for another's.
+     */
+    refreshSavingState() {
+      this.currentlySaving =
+        Object.keys(this.pendingSaves).length > 0 || savesInFlight.size > 0;
+    },
+
+    clearSaveWarnings(roadID: string) {
+      this.saveWarnings = this.saveWarnings.filter((w) => w.id !== roadID);
+    },
+
     save(roadID: string) {
       if (this.loggedIn) {
         this.saveRemote(roadID);
@@ -450,22 +507,46 @@ export const useAuthStore = defineStore("auth", {
       this.saveLocal();
     },
 
-    saveRemote(roadID: string, override = false) {
+    saveRemote(requestedID: string, override = false) {
       const store = useCourseDataStore();
+      // A save queued under a new road's temporary key fires after the
+      // first save gave it a server id; follow the rename.
+      const roadID = store.liveRoadKey(requestedID);
       if (!(roadID in store.roads)) {
-        // The road was deleted or renamed away before this debounced save
-        // fired; reset the flag queueSave set, or "Saving..." sticks.
-        this.currentlySaving = false;
+        // The road was deleted before this debounced save fired; reset the
+        // flag queueSave set, or "Saving..." sticks.
+        this.refreshSavingState();
         return;
       }
       if (store.unretrieved.includes(roadID)) {
-        // Still the blank placeholder; sent under the real id, it would
-        // overwrite the server copy. Edits wait until the road loads.
-        this.currentlySaving = false;
+        // Sending the blank placeholder would overwrite the server copy, so
+        // the edit is lost; don't let the header say "Saved".
+        const name = store.roads[roadID].name;
+        this.clearSaveWarnings(roadID);
+        this.saveWarnings.push({
+          id: roadID,
+          error: "It hadn't loaded yet, so the last change wasn't saved",
+          name,
+        });
+        announceSaveIssue(
+          `${name} hadn't loaded yet, so the last change wasn't saved.`,
+        );
+        this.refreshSavingState();
         return;
       }
+      if (savesInFlight.has(roadID)) {
+        // Sent now, it could race the save in flight (and a new road would
+        // be created twice). Send it once that one is done.
+        savesAfterFlight.set(
+          roadID,
+          override || (savesAfterFlight.get(roadID) ?? false),
+        );
+        this.currentlySaving = true;
+        return;
+      }
+      savesInFlight.add(roadID);
       this.currentlySaving = true;
-      this.saveWarnings = [];
+      this.clearSaveWarnings(roadID);
       const assignKeys: { override: boolean; agent: string; id?: string } = {
         override,
         agent: getAgent(this.tabID),
@@ -477,7 +558,10 @@ export const useAuthStore = defineStore("auth", {
       Object.assign(
         roadToSend,
         store.roads[roadID],
-        { contents: formatRoadContents(store.roads[roadID].contents) },
+        {
+          contents: formatRoadContents(store.roads[roadID].contents),
+          changed: changedForSend(store.roads[roadID]),
+        },
         assignKeys,
       );
       const savePromise = fireroad.syncRoad(roadToSend).then((response) => {
@@ -489,12 +573,15 @@ export const useAuthStore = defineStore("auth", {
         if (response.data.success === false) {
           const warning = {
             id: String(newid),
-            error: response.data.error_msg ?? "Unknown error",
+            error:
+              response.data.error ?? response.data.error_msg ?? "Unknown error",
             // Deleted while the save was in flight.
             name: store.roads[oldid]?.name ?? "This road",
           };
           this.saveWarnings.push(warning);
           announceSaveIssue(`${warning.name}: ${warning.error}`);
+          // Nothing was saved: keep the dates, and the temporary id.
+          return Promise.resolve({ oldid, newid: oldid, state: "same" });
         }
         if (response.data.result === "conflict") {
           const conflictInfo: ConflictInfo = {
@@ -520,7 +607,7 @@ export const useAuthStore = defineStore("auth", {
             "This road was changed elsewhere, so the copy in this tab was replaced. If that is unexpected, check that your computer clock is accurate.",
           );
           const updatedRoad = {
-            downloaded: formatFireroadDate(),
+            downloaded: downloadedAfter(response.data.changed),
             changed: response.data.changed!,
             name: response.data.name!,
             agent: getAgent(this.tabID),
@@ -538,7 +625,7 @@ export const useAuthStore = defineStore("auth", {
           store.setRoadProp({
             id: oldid,
             prop: "downloaded",
-            value: formatFireroadDate(),
+            value: downloadedAfter(response.data.changed),
             ignoreSet: true,
           });
           if (response.data.id !== undefined) {
@@ -565,7 +652,6 @@ export const useAuthStore = defineStore("auth", {
           if (hasValue(STORAGE_KEYS.newRoads)) {
             writeValue(STORAGE_KEYS.newRoads, this.getNewRoadData());
           }
-          this.currentlySaving = false;
         })
         .catch((err) => {
           if (isAuthFailure(err) && !(err instanceof NoAuthError)) {
@@ -591,7 +677,18 @@ export const useAuthStore = defineStore("auth", {
               "Your changes are still in this tab. CourseRoad tries again on your next edit.",
             );
           }
-          this.currentlySaving = false;
+        })
+        .finally(() => {
+          savesInFlight.delete(roadID);
+          const queued = savesAfterFlight.get(roadID);
+          savesAfterFlight.delete(roadID);
+          if (queued !== undefined && !this.conflictDialog) {
+            // Edits made while that save was out. During a conflict the
+            // dialog's choice saves (or replaces) the road instead.
+            this.saveRemote(roadID, queued);
+          } else {
+            this.refreshSavingState();
+          }
         });
     },
 

@@ -94,6 +94,8 @@ export interface RoadGetResponse {
 
 export interface SyncRoadResponse {
   success?: boolean;
+  /** Why a save was refused; `error_msg` for a duplicate road name. */
+  error?: string;
   error_msg?: string;
   result?: "conflict" | "update_local" | "update_remote" | "no_change";
   id?: number | string;

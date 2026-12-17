@@ -20,6 +20,7 @@ import {
   writeRawFlag,
 } from "../lib/appStorage";
 import { formatFireroadDate } from "../lib/dates";
+import { toast } from "../design/toast";
 import { useAuditStore } from "./audit";
 import { buildIndex, parseGenericCourses } from "../lib/genericCourses";
 import {
@@ -245,10 +246,26 @@ export const useCourseDataStore = defineStore("courseData", {
       this.notifyRoadChange({ fulfillment: "all", save: true, roadID });
     },
 
+    /** True, with a toast, for a road that hasn't loaded: an edit there
+     *  can't be saved, and the server copy replaces it on load. */
+    refuseUnloaded(roadID: string): boolean {
+      if (!this.unretrieved.includes(roadID)) {
+        return false;
+      }
+      toast.warn(
+        "This road is still loading",
+        "Nothing was changed. Try again once it loads.",
+      );
+      return true;
+    },
+
     addClass(newClass: SelectedSubject) {
       const roadID = this.activeRoad;
       if (!(roadID in this.roads)) {
         // No active road (every road was just deleted): drop the add.
+        return;
+      }
+      if (this.refuseUnloaded(roadID)) {
         return;
       }
       const semester = newClass.semester;
@@ -276,6 +293,9 @@ export const useCourseDataStore = defineStore("courseData", {
       const roadID = this.activeRoad;
       if (!(roadID in this.roads)) {
         // No active road (every road was just deleted): drop the add.
+        return;
+      }
+      if (this.refuseUnloaded(roadID)) {
         return;
       }
       if (this.roads[roadID].contents.coursesOfStudy.includes(event)) {
@@ -728,6 +748,18 @@ export const useCourseDataStore = defineStore("courseData", {
     }) {
       const roadID = this.activeRoad;
       const semester = classInfo.semester;
+      const bucket = this.roads[roadID]?.contents.selectedSubjects[semester];
+      if (bucket === undefined) {
+        return;
+      }
+      if (bucket[classIndex] !== classInfo) {
+        // A stale index (a second click before the term re-rendered) would
+        // remove the wrong class; find this one, or do nothing.
+        classIndex = bucket.indexOf(classInfo);
+        if (classIndex < 0) {
+          return;
+        }
+      }
       const snapshot = clone(classInfo);
       this.spliceClassRaw(roadID, semester, classIndex, 1);
       history.record(
@@ -764,6 +796,10 @@ export const useCourseDataStore = defineStore("courseData", {
 
     resetID({ oldid, newid }: { oldid: string; newid: string | number }) {
       newid = newid.toString();
+      if (!(oldid in this.roads)) {
+        // Already renamed or deleted; copying would add an empty entry.
+        return;
+      }
       this.roads[newid] = this.roads[oldid];
       if (this.activeRoad === oldid) {
         this.activeRoad = newid;
@@ -804,7 +840,8 @@ export const useCourseDataStore = defineStore("courseData", {
       value: Road[K];
       ignoreSet: boolean;
     }) {
-      const road = this.roads[this.liveRoadKey(id)];
+      const roadID = this.liveRoadKey(id);
+      const road = this.roads[roadID];
       if (road === undefined) {
         // Deleted before an in-flight save resolved.
         return;
@@ -816,6 +853,7 @@ export const useCourseDataStore = defineStore("courseData", {
       this.notifyRoadChange({
         fulfillment: prop !== "contents" ? "none" : "all",
         save: !ignoreSet,
+        roadID,
       });
     },
 
@@ -835,6 +873,7 @@ export const useCourseDataStore = defineStore("courseData", {
       this.notifyRoadChange({
         fulfillment: this.activeRoad !== id ? "none" : "all",
         save: !ignoreSet,
+        roadID: id,
       });
     },
 

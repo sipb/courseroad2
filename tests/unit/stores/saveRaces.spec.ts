@@ -1,0 +1,275 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+
+const mocks = vi.hoisted(() => ({
+  getRoad: vi.fn(),
+  getRoads: vi.fn(),
+  syncRoad: vi.fn(),
+  deleteRoad: vi.fn(() => Promise.resolve({ status: 200, data: {} })),
+  setSemester: vi.fn(),
+  getFullCatalog: vi.fn(() => new Promise(() => {})),
+}));
+
+vi.mock("../../../src/stores/fireroadClient", () => ({
+  setFireroadToken: vi.fn(),
+  fireroad: mocks,
+}));
+
+import { useAuthStore } from "../../../src/stores/auth";
+import {
+  onRoadChange,
+  useCourseDataStore,
+} from "../../../src/stores/courseData";
+
+const emptyContents = () => ({
+  coursesOfStudy: ["girs"],
+  selectedSubjects: Array.from({ length: 16 }, () => []),
+  progressOverrides: {},
+  progressAssertions: {},
+});
+
+function seedRoad(id: string) {
+  const store = useCourseDataStore();
+  store.roads[id] = {
+    downloaded: "2026-08-01T00:00:00.000Z",
+    changed: "2026-08-01T00:00:00.000Z",
+    name: "Road",
+    agent: "",
+    contents: emptyContents(),
+  } as unknown as (typeof store.roads)[string];
+  store.setActiveRoad(id);
+}
+
+function addSubject(id: string) {
+  useCourseDataStore().addClass({
+    overrideWarnings: false,
+    semester: 1,
+    title: id,
+    subject_id: id,
+    units: 12,
+  });
+}
+
+/** A syncRoad call the test resolves by hand. */
+function deferredSync() {
+  let resolve!: (v: unknown) => void;
+  mocks.syncRoad.mockImplementationOnce(
+    () => new Promise((r) => (resolve = r)),
+  );
+  return (id: number) =>
+    resolve({
+      status: 200,
+      data: { success: true, id, result: "update_remote" },
+    });
+}
+
+// Mirrors the app shell's subscriber in pages/(app).vue. Subscribers can't
+// be removed, so this one is registered once and reads the live stores.
+onRoadChange((event) => {
+  const store = useCourseDataStore();
+  if (event.save) {
+    const target = event.roadID ?? store.activeRoad;
+    if (target !== "" && target in store.roads)
+      useAuthStore().queueSave(target);
+  }
+});
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  vi.useFakeTimers();
+  mocks.syncRoad.mockReset();
+  useAuthStore().loggedIn = true;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a new road's first save", () => {
+  it("still saves an edit made while that save was in flight", async () => {
+    seedRoad("$0$");
+    const auth = useAuthStore();
+    const store = useCourseDataStore();
+
+    const finishFirst = deferredSync();
+    addSubject("6.1010");
+    await vi.advanceTimersByTimeAsync(600); // first save goes out
+
+    addSubject("18.01"); // queued against "$0$"
+    finishFirst(123); // server assigns id 123, resetID runs
+    await vi.advanceTimersByTimeAsync(0);
+    expect("123" in store.roads && !("$0$" in store.roads)).toBe(true);
+
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 123, result: "update_remote" },
+    });
+    await vi.advanceTimersByTimeAsync(600); // the queued save fires
+
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(2);
+    const sent = mocks.syncRoad.mock.calls[1][0];
+    expect(sent.id).toBe("123");
+    expect(auth.currentlySaving).toBe(false);
+  });
+
+  it("does not create two cloud roads or corrupt the map when saves overlap", async () => {
+    seedRoad("$0$");
+    const store = useCourseDataStore();
+
+    const finishFirst = deferredSync();
+    const finishSecond = deferredSync();
+    addSubject("6.1010");
+    await vi.advanceTimersByTimeAsync(600); // save 1 in flight
+    addSubject("18.01");
+    await vi.advanceTimersByTimeAsync(600); // save 2 waits for save 1
+
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(1);
+    finishFirst(123);
+    await vi.advanceTimersByTimeAsync(0);
+    // Sent once save 1 is done, under the server id, with both subjects.
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(2);
+    const sent = mocks.syncRoad.mock.calls[1][0];
+    expect(sent.id).toBe("123");
+    expect(JSON.stringify(sent.contents)).toContain("18.01");
+    finishSecond(123);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useAuthStore().currentlySaving).toBe(false);
+
+    for (const [id, road] of Object.entries(store.roads)) {
+      expect(road, `roads[${id}]`).toBeDefined();
+    }
+  });
+});
+
+describe("a road that has not loaded", () => {
+  it("refuses a new class instead of losing it", async () => {
+    seedRoad("42");
+    const store = useCourseDataStore();
+    store.setUnretrieved(["42"]);
+
+    addSubject("6.1010");
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(store.roads["42"].contents.selectedSubjects[1]).toEqual([]);
+    expect(mocks.syncRoad).not.toHaveBeenCalled();
+  });
+
+  it("does not report Saved for an edit it could not save", async () => {
+    seedRoad("42");
+    const auth = useAuthStore();
+    const store = useCourseDataStore();
+    store.setUnretrieved(["42"]);
+
+    // An edit path without its own guard.
+    store.setRoadNameRaw("42", "Renamed");
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(mocks.syncRoad).not.toHaveBeenCalled();
+    // The header shows "Saved" when neither of these is set.
+    expect(auth.currentlySaving || auth.saveWarnings.length > 0).toBe(true);
+  });
+});
+
+/**
+ * FireRoad's sync_road decision (sync/operations.py), for one road, with
+ * the server clock `skewMs` ahead of this client's.
+ */
+function fakeFireRoad(skewMs: number) {
+  // Before the seeded road was downloaded.
+  let modified = Date.parse("2026-07-01T00:00:00Z");
+  let lastAgent = "";
+  let contents = "";
+  const results: string[] = [];
+  mocks.syncRoad.mockImplementation(
+    (road: {
+      downloaded: string;
+      changed: string;
+      agent: string;
+      override: boolean;
+      contents: unknown;
+    }) => {
+      // Answers after a network delay, so an edit can land in flight.
+      const later = <T>(value: T) =>
+        new Promise<T>((r) => setTimeout(() => r(value), 400));
+      const reply = (data: object) =>
+        later({ status: 200, data: { success: true, ...data } });
+      const iso = () => new Date(modified).toISOString();
+      if (JSON.stringify(road.contents) === contents) {
+        results.push("no_change");
+        return reply({ result: "no_change", changed: iso() });
+      }
+      const downloaded = Date.parse(road.downloaded);
+      const changed = Date.parse(road.changed);
+      if (downloaded > changed) {
+        results.push("error");
+        return later({
+          status: 200,
+          data: {
+            success: false,
+            error:
+              "The operation's change date should be after the download date.",
+          },
+        });
+      }
+      const local = modified >= changed && modified > downloaded;
+      const conflict =
+        modified > downloaded &&
+        !local &&
+        !road.override &&
+        road.agent !== lastAgent;
+      if (local || conflict) {
+        results.push(local ? "update_local" : "conflict");
+        return reply({ result: local ? "update_local" : "conflict" });
+      }
+      modified = Date.now() + skewMs;
+      lastAgent = road.agent;
+      contents = JSON.stringify(road.contents);
+      results.push("update_remote");
+      return reply({ result: "update_remote", changed: iso() });
+    },
+  );
+  return results;
+}
+
+describe("removing two classes in quick succession", () => {
+  for (const [label, skew] of [
+    ["clocks agree", 0],
+    ["this clock is behind", 5_000],
+    ["this clock is ahead", -5_000],
+  ] as const) {
+    it(`saves both removals when ${label}`, async () => {
+      seedRoad("42");
+      const store = useCourseDataStore();
+      const auth = useAuthStore();
+      addSubject("6.1010");
+      addSubject("18.01");
+      addSubject("8.01");
+      const results = fakeFireRoad(skew);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      const bucket = () => store.roads["42"].contents.selectedSubjects[1];
+      store.removeClass({ classInfo: bucket()[0], classIndex: 0 });
+      await vi.advanceTimersByTimeAsync(600); // first removal's save is out
+      store.removeClass({ classInfo: bucket()[0], classIndex: 0 });
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(results).toEqual(results.map(() => "update_remote"));
+      expect(bucket().map((s) => s.subject_id)).toEqual(["8.01"]);
+      expect(auth.saveWarnings).toEqual([]);
+      expect(auth.currentlySaving).toBe(false);
+    });
+  }
+});
+
+describe("removing with a stale index", () => {
+  it("removes the class asked for, not its neighbour", () => {
+    seedRoad("42");
+    const store = useCourseDataStore();
+    addSubject("6.1010");
+    addSubject("18.01");
+    const bucket = store.roads["42"].contents.selectedSubjects[1];
+    store.removeClass({ classInfo: bucket[1], classIndex: 0 });
+    expect(bucket.map((s) => s.subject_id)).toEqual(["6.1010"]);
+  });
+});
