@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dominantDepartment,
+  groupSummary,
   subjectUses,
   assignListIDs,
   isIgnored,
@@ -8,9 +9,10 @@ import {
   manualProgress,
   programSubtitle,
   sortCoursesList,
+  thresholdParts,
 } from "../../../src/lib/audit";
-import type { ReqListEntry } from "../../../src/lib/types";
-import { reqTree } from "./fixtures";
+import type { ReqListEntry, RequirementNode } from "../../../src/lib/types";
+import { reqTree, type PartialReqNode } from "./fixtures";
 
 function entry(key: string, title: string): ReqListEntry {
   return {
@@ -234,5 +236,80 @@ describe("dominantDepartment", () => {
     expect(
       dominantDepartment(reqTree({ req: "6 subjects", "plain-string": true })),
     ).toBeUndefined();
+  });
+});
+
+describe("thresholdParts", () => {
+  const parts = (node: Partial<RequirementNode>) =>
+    thresholdParts(node as RequirementNode);
+
+  it("keeps a plain threshold as its text", () => {
+    expect(parts({ "threshold-desc": " select any 6 units " })).toEqual({
+      optional: false,
+      text: "select any 6 units",
+    });
+  });
+
+  it("reads optional from the text, keeping only a category clause", () => {
+    expect(parts({ "threshold-desc": "optional - select any" })).toEqual({
+      optional: true,
+      text: "",
+    });
+    expect(
+      parts({
+        "threshold-desc": "optional - select any from at least 2 categories",
+      }),
+    ).toEqual({ optional: true, text: "from at least 2 categories" });
+  });
+
+  it("reads optional from a zero cutoff, not from max", () => {
+    expect(
+      parts({ threshold: { type: "GTE", cutoff: 0, criterion: "subjects" } })
+        .optional,
+    ).toBe(true);
+    expect(parts({ max: 0 }).optional).toBe(false);
+  });
+});
+
+describe("groupSummary", () => {
+  const group = (reqs: PartialReqNode[]) => reqTree({ reqs });
+
+  it("names a group by its children's ids, else their titles", () => {
+    expect(groupSummary(group([{ req: "4.021" }, { req: "4.02A" }]))).toBe(
+      "4.021, 4.02A",
+    );
+    expect(
+      groupSummary(
+        group([{ req: "8.01", title: "Physics I" }, { title: "Lab" }]),
+      ),
+    ).toBe("8.01, Lab");
+  });
+
+  it("names two and counts the rest, but never '+1 more'", () => {
+    const ids = (n: number) =>
+      group(
+        ["5.03", "5.07", "5.13", "5.36", "5.37"]
+          .slice(0, n)
+          .map((req) => ({ req })),
+      );
+    expect(groupSummary(ids(3))).toBe("5.03, 5.07, 5.13");
+    expect(groupSummary(ids(5))).toBe("5.03, 5.07 +3 more");
+  });
+
+  it("only counts a long group", () => {
+    const subjects = Array.from({ length: 28 }, (_, i) => ({ req: `6.${i}` }));
+    expect(groupSummary(group(subjects))).toBe("28 subjects");
+    const pair = { reqs: [{ req: "6.100A" }, { req: "16.C20" }] };
+    expect(groupSummary(group([...subjects.slice(0, 5), pair]))).toBe(
+      "6 requirements",
+    );
+  });
+
+  it("counts untitled subgroups instead of spelling them out", () => {
+    // major6-3's programming requirement: one subject or one of four pairs
+    const pair = { reqs: [{ req: "6.100A" }, { req: "16.C20" }] };
+    expect(
+      groupSummary(group([{ req: "6.1000" }, pair, pair, pair, pair])),
+    ).toBe("6.1000 +4 more");
   });
 });

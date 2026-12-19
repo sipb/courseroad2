@@ -14,13 +14,12 @@
         class="branch-row"
         :data-cy="'auditItem' + (node['list-id'] ?? '')"
       >
-        <BaseIcon name="chevronRight" :size="12" class="branch-chevron" />
-        <!-- The threshold sits under the title, so every row's metadata
-             starts on the same edge however long the title runs. -->
-        <span class="branch-text">
+        <BaseIcon name="chevronRight" :size="16" class="branch-chevron" />
+        <!-- A real title has its threshold under it; a generated one, after it (see .is-summary). -->
+        <span class="branch-text" :class="{ 'is-summary': isSummary }">
           <span class="branch-title">{{ branchTitle }}</span>
-          <span v-if="node['threshold-desc']" class="branch-threshold">{{
-            node["threshold-desc"]
+          <span v-if="branchThreshold" class="branch-threshold">{{
+            isSummary ? `(${branchThreshold})` : branchThreshold
           }}</span>
         </span>
         <span
@@ -141,8 +140,8 @@
             }"
             >{{ leafTitle }}</span
           >
-          <span v-if="node['threshold-desc']" class="leaf-threshold"
-            >({{ node["threshold-desc"] }})</span
+          <span v-if="leafThreshold" class="leaf-threshold"
+            >({{ leafThreshold }})</span
           >
           <span v-if="chosenSubjects !== undefined" class="leaf-flag manual"
             >{{ chosenSubjects.length }}/{{ manualCutoff }}</span
@@ -151,7 +150,6 @@
             >substituted</span
           >
           <span v-else-if="ignored" class="leaf-flag ignore">ignored</span>
-          <span v-if="node.max === 0" class="leaf-flag optional">optional</span>
           <span
             v-if="chosenSubjects === undefined && manualValue !== undefined"
             class="leaf-flag manual"
@@ -342,7 +340,9 @@ import {
   isIgnored,
   isPetitioned,
   manualProgress,
+  groupSummary,
   subjectUses,
+  thresholdParts,
 } from "../../lib/audit";
 import type { RequirementNode } from "../../lib/types";
 import { getSubject } from "../../lib/types";
@@ -392,7 +392,18 @@ const branchTitle = computed(() => {
     (node["medium-title"] !== "" && node["medium-title"]) ||
     (node["short-title"] !== "" && node["short-title"]) ||
     node.title ||
-    ""
+    groupSummary(node)
+  );
+});
+
+/** Untitled: the title is the group's contents, mostly subject ids. */
+const isSummary = computed(() => {
+  const node = props.node;
+  return !(
+    node["title-no-degree"] ||
+    node["medium-title"] ||
+    node["short-title"] ||
+    node.title
   );
 });
 
@@ -444,6 +455,28 @@ const leafSatisfied = computed(
     Boolean(props.node.fulfilled) ||
     (petitioned.value && !props.node["plain-string"]),
 );
+
+const threshold = computed(() => thresholdParts(props.node));
+
+/** "optional", "optional, <text>", or the text alone. */
+function withOptional(text: string): string {
+  if (!threshold.value.optional) {
+    return text;
+  }
+  return text ? `optional, ${text}` : "optional";
+}
+
+const branchThreshold = computed(() => withOptional(threshold.value.text));
+
+/* A leaf drops what its row already says: a plain-string leaf's count is its
+   n/cutoff flag, and a bare "select any" or "select all" over one row says
+   nothing. "optional" always stays. */
+const leafThreshold = computed(() => {
+  const text = threshold.value.text;
+  const redundant =
+    props.node["plain-string"] || /^select (any|all)$/i.test(text);
+  return withOptional(redundant ? "" : text);
+});
 
 /** What the state icon shows, for a screen reader. */
 const leafStateLabel = computed(() => {
@@ -693,6 +726,17 @@ const crossLit = computed(
   display: flex;
   flex-direction: column;
 }
+/* A generated title is a list of ids, not a heading: the ids' face, its
+   threshold after it as a leaf's is, wrapping below only when it can't fit. */
+.branch-text.is-summary {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+.branch-text.is-summary .branch-title {
+  font: var(--text-id-small);
+}
 .branch-threshold {
   font: var(--text-small);
   color: var(--base-ink-3);
@@ -887,9 +931,6 @@ const crossLit = computed(
 }
 .leaf-flag.ignore {
   background: var(--base-surface-sunken);
-  color: var(--base-ink-3);
-}
-.leaf-flag.optional {
   color: var(--base-ink-3);
 }
 .leaf-flag.manual {

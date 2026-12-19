@@ -172,6 +172,44 @@ export function manualProgress(
   );
 }
 
+/** Names an untitled group by its first ids ("4.021, 4.02A"), or counts a long one ("28 subjects"). */
+export function groupSummary(
+  node: RequirementNode,
+  limit = 2,
+  longAt = 6,
+): string {
+  const children = node.reqs ?? [];
+  if (children.length >= longAt) {
+    const allSubjects = children.every((child) => child.reqs === undefined);
+    return `${children.length} ${allSubjects ? "subjects" : "requirements"}`;
+  }
+  const names = children
+    .map((child) => child.req || child.title)
+    .filter((name) => name !== undefined && name !== "");
+  const shown = names.slice(
+    0,
+    children.length === limit + 1 ? limit + 1 : limit,
+  );
+  const more = children.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} +${more} more` : shown.join(", ");
+}
+
+/** Splits threshold text into optional and the rest: FireRoad writes "optional - select any".
+ *  Leaves lack a connection type, so the text backs up the zero cutoff. max is no signal. */
+export function thresholdParts(node: RequirementNode): {
+  optional: boolean;
+  text: string;
+} {
+  const desc = node["threshold-desc"] ?? "";
+  const match = /^optional\s*-\s*(?:select any\b)?(.*)$/i.exec(desc);
+  const zeroCutoff =
+    node.threshold?.type === "GTE" && node.threshold.cutoff === 0;
+  return {
+    optional: match !== null || zeroCutoff,
+    text: (match ? match[1] : desc).trim(),
+  };
+}
+
 /** Whether a requirement is ignored via a progress assertion. */
 export function isIgnored(
   progressAssertions: Record<string, ProgressAssertion>,

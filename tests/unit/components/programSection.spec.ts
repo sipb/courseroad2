@@ -183,10 +183,92 @@ describe("ProgramSection expand all", () => {
     const toggle = () => wrapper!.find(".program-expandall");
     expect(toggle().attributes("aria-label")).toMatch(/^Expand all of /);
     expect(wrapper.findAll(".branch-row .branch-chevron")).toHaveLength(2);
-    expect(wrapper.text()).not.toContain("6.1010");
+    expect(wrapper.findAll(".leaf-row")).toHaveLength(0);
 
     await toggle().trigger("click");
     expect(toggle().attributes("aria-label")).toMatch(/^Collapse all of /);
-    expect(wrapper.text()).toContain("6.1010");
+    expect(wrapper.findAll(".leaf-row")).toHaveLength(2);
+  });
+});
+
+describe("RequirementTreeNode rows", () => {
+  /** Mounts one branch under a program, all open; returns its thresholds. */
+  async function mountBranch(branch: PartialReqNode) {
+    const tree = reqTree({
+      "list-id": "major11",
+      reqs: [{ "list-id": "major11.1", ...branch }],
+    });
+    wrapper = mount(ProgramSection, {
+      props: { programKey: "major11", tree, startOpen: true },
+    });
+    await wrapper.find(".program-expandall").trigger("click");
+    return {
+      branch: wrapper.findAll(".branch-threshold").map((t) => t.text())[0],
+      leaves: wrapper.findAll(".leaf-threshold").map((t) => t.text()),
+    };
+  }
+
+  it("drops a threshold its flags already state", async () => {
+    // FireRoad's major11 Planned Electives, as the progress response sends it
+    const { leaves } = await mountBranch({
+      title: "Planned Electives",
+      "threshold-desc": "select any 78 units",
+      reqs: [
+        {
+          "list-id": "major11.1.0",
+          req: "78 units",
+          "plain-string": true,
+          "threshold-desc": "select any 78 units",
+          threshold: { cutoff: 78, criterion: "units", type: "GTE" },
+        },
+        {
+          "list-id": "major11.1.1",
+          req: "11.027",
+          title: "Urban Field Experience",
+          "threshold-desc": "optional - select any",
+          max: 0,
+        },
+        {
+          "list-id": "major11.1.2",
+          req: "6.100A",
+          "threshold-desc": "select any 6 units",
+        },
+      ],
+    });
+    expect(leaves).toEqual(["(optional)", "(select any 6 units)"]);
+  });
+
+  it("names an untitled group by what it holds", async () => {
+    // FireRoad's major4 Required Subjects opens with an untitled either
+    const { branch } = await mountBranch({
+      "threshold-desc": "select either",
+      reqs: [
+        { "list-id": "major11.1.0", req: "4.021" },
+        { "list-id": "major11.1.1", req: "4.02A" },
+      ],
+    });
+    expect(wrapper!.find(".branch-title").text()).toBe("4.021, 4.02A");
+    expect(branch).toBe("(select either)");
+  });
+
+  it("folds optional into one label, ignoring max", async () => {
+    // max is 0 on an ignored row too, so it does not make a row optional
+    const result = await mountBranch({
+      title: "Extra Credit",
+      "threshold-desc": "optional - select any from at least 2 categories",
+      reqs: [
+        {
+          "list-id": "major11.1.0",
+          req: "11.027",
+          "threshold-desc": "optional - select any",
+          max: 0,
+        },
+        { "list-id": "major11.1.1", req: "11.001", max: 0 },
+      ],
+    });
+    expect(result).toEqual({
+      branch: "optional, from at least 2 categories",
+      leaves: ["(optional)"],
+    });
   });
 });
