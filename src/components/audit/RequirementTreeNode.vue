@@ -990,10 +990,26 @@ const crossLit = computed(
     opacity: 1;
     pointer-events: auto;
   }
-  /* No hover for the title tooltip either, so long titles wrap. */
-  .leaf-title {
+  /* No hover for the title tooltip either, so long titles wrap. Under 8em
+     beside the id, the title moves below it instead of breaking mid-word. */
+  .leaf-label {
+    flex-wrap: wrap;
+  }
+  .leaf-label > .leaf-title {
+    flex: 1 1 0;
+    min-width: 8em;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+  /* The circle sits on the id's line (1px centers 16px on its ~17px);
+     align-content keeps a one-line row centered in its 44px. */
+  .leaf-row {
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: flex-start;
+  }
+  .leaf-state {
+    margin-top: 1px;
   }
 }
 
