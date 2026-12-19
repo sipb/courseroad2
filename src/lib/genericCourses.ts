@@ -5,30 +5,8 @@
  * over all catalog subjects carrying the attribute.
  */
 
+import { CI_ATTRIBUTES, GIR_ATTRIBUTES, HASS_ATTRIBUTES } from "./attributes";
 import type { Subject } from "./types";
-
-const GIR_ATTRIBUTES: Record<string, [string, string]> = {
-  PHY1: ["Physics 1 GIR", "p1"],
-  PHY2: ["Physics 2 GIR", "p2"],
-  CHEM: ["Chemistry GIR", "c"],
-  BIOL: ["Biology GIR", "b"],
-  CAL1: ["Calculus I GIR", "m1"],
-  CAL2: ["Calculus II GIR", "m2"],
-  LAB: ["Lab GIR", "l1"],
-  REST: ["REST GIR", "r"],
-};
-// the titles of the hass and ci attributes are currently not used in the
-// description on fireroad; they might be nice to display some day
-const HASS_ATTRIBUTES: Record<string, [string, string]> = {
-  "HASS-A": ["HASS Arts", "ha"],
-  "HASS-S": ["HASS Social Sciences", "hs"],
-  "HASS-H": ["HASS Humanities", "hh"],
-  "HASS-E": ["HASS Elective", "ht"],
-};
-const CI_ATTRIBUTES: Record<string, [string, string]> = {
-  "CI-H": ["Communication Intensive", "hc"],
-  "CI-HW": ["Communication Intensive with Writing", "hw"],
-};
 
 interface MatchingAttributes {
   offered_spring: boolean;

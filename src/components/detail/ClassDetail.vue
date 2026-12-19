@@ -350,6 +350,15 @@
             <dt>Format</dt>
             <dd data-cy="cardVirtual">{{ virtualLabel }}</dd>
           </template>
+          <template v-if="attributes.length">
+            <dt>Counts for</dt>
+            <dd data-cy="cardAttributes">
+              <template v-for="(attr, i) in attributes" :key="attr.label">
+                <span v-if="i > 0">, </span>
+                <span :title="attr.title">{{ attr.label }}</span>
+              </template>
+            </dd>
+          </template>
           <template v-if="levelSummary">
             <dt>Level</dt>
             <dd>{{ levelSummary }}</dd>
@@ -461,6 +470,7 @@ import { subjectReportedHours } from "../../lib/hours";
 import type { Subject } from "../../lib/types";
 import { getSubject } from "../../lib/types";
 import { genericTokens } from "../../lib/commandTokens";
+import { subjectAttributes } from "../../lib/attributes";
 import { useCourseDataStore } from "../../stores/courseData";
 import { requestPalette } from "../../stores/palette";
 import { useFavoritesStore } from "../../stores/favorites";
@@ -745,6 +755,10 @@ const virtualLabel = computed(() => {
       return "";
   }
 });
+
+const attributes = computed(() =>
+  subject.value === undefined ? [] : subjectAttributes(subject.value),
+);
 
 const levelSummary = computed(() => {
   const s = subject.value;
