@@ -25,7 +25,6 @@
         :collision-padding="8"
         role="dialog"
         :aria-label="label"
-        @escape-key-down="onEscapeKeyDown"
         @interact-outside="onInteractOutside"
         @close-auto-focus="emit('closeAutoFocus', $event)"
       >
@@ -37,11 +36,11 @@
 
 <script setup lang="ts">
 /**
- * Teleporting, collision positioning, and outside-click detection are
- * Reka UI's Popper/DismissableLayer. Added here: a re-click on the anchor
- * toggles through the caller's own handler and must not also count as an
- * outside interaction; Escape closes one layer and is marked consumed for
- * window-level listeners.
+ * Teleporting, collision positioning, and dismissal are Reka UI's
+ * Popper/DismissableLayer: Escape closes one layer and is marked consumed
+ * (defaultPrevented) for window-level listeners. Added here: a re-click on
+ * the anchor toggles through the caller's own handler and must not also
+ * count as an outside interaction.
  */
 import "./popover.css";
 import { computed, useId, useTemplateRef } from "vue";
@@ -100,15 +99,6 @@ function openPopover() {
 }
 function close() {
   isOpen.value = false;
-}
-
-function onEscapeKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented) {
-    // Already consumed by an inner layer; one Escape closes one layer.
-    return;
-  }
-  event.preventDefault();
-  close();
 }
 
 function onInteractOutside(event: PointerDownOutsideEvent | FocusOutsideEvent) {

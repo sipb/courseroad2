@@ -33,8 +33,9 @@
 </template>
 
 <script setup lang="ts">
-/* The modal sheet, on Reka's Dialog (focus trap, scroll lock, focus
-   restore). Added: Escape closes one layer and is marked consumed. */
+/* The modal sheet, on Reka's Dialog: focus trap, scroll lock, focus
+   restore, and an Escape that closes one layer and is marked consumed
+   (defaultPrevented) for window listeners (canvas, class detail). */
 import {
   DialogContent,
   DialogOverlay,
@@ -100,19 +101,10 @@ function close() {
 }
 
 function onEscapeKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented) {
-    // Already consumed by an inner layer; one Escape closes one layer.
-    return;
-  }
   if (!dismissible) {
     // Block Reka's own auto-dismiss; a forced-choice sheet ignores Escape.
     event.preventDefault();
-    return;
   }
-  // Mark it consumed so window-level listeners (canvas, class detail)
-  // skip this keypress too.
-  event.preventDefault();
-  close();
 }
 
 function onInteractOutside(event: PointerDownOutsideEvent | FocusOutsideEvent) {

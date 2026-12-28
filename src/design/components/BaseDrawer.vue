@@ -2,11 +2,7 @@
   <DrawerRoot v-model:open="open">
     <DrawerPortal>
       <DrawerOverlay class="base-drawer-scrim" />
-      <DrawerContent
-        class="base-drawer-panel"
-        :aria-describedby="undefined"
-        @escape-key-down="onEscapeKeyDown"
-      >
+      <DrawerContent class="base-drawer-panel" :aria-describedby="undefined">
         <DrawerHandle class="base-drawer-handle" />
         <VisuallyHidden as-child>
           <DrawerTitle>{{ label }}</DrawerTitle>
@@ -36,14 +32,6 @@ defineProps<{
 }>();
 
 const open = defineModel<boolean>({ required: true });
-
-function onEscapeKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented) {
-    return;
-  }
-  event.preventDefault();
-  open.value = false;
-}
 </script>
 
 <style>

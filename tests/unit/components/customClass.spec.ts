@@ -68,6 +68,23 @@ describe("CustomClass defaults", () => {
     expect(store.itemAdding?.out_of_class_hours).toBe(10);
   });
 
+  it("ties each number field to its label", async () => {
+    // Reka's Field does the wiring; BaseNumberField passes no ids itself.
+    wrapper = mount(CustomClass, { attachTo: document.body });
+    (wrapper.vm as unknown as { openNewClass: () => void }).openNewClass();
+    await wrapper.vm.$nextTick();
+
+    const numbers = [
+      ...document.querySelectorAll<HTMLInputElement>('[role="spinbutton"]'),
+    ];
+    expect(numbers).toHaveLength(3);
+    for (const input of numbers) {
+      expect(input.labels).toHaveLength(1);
+      expect(input.getAttribute("aria-labelledby")).toBe(input.labels![0].id);
+    }
+    expect(numbers[0].labels![0].textContent).toBe("Units");
+  });
+
   it("names every color swatch, the department default included", async () => {
     // The palette swatches carry "Color 1" through "Color 42"; the
     // department-default swatch rendered as a bare button, so a screen

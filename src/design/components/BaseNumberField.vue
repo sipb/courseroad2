@@ -1,6 +1,5 @@
 <template>
   <BaseField
-    v-slot="{ id, labelledBy, describedBy, invalid: fieldInvalid }"
     class="base-number-field"
     :class="{ compact }"
     :label="label"
@@ -10,13 +9,11 @@
     :disabled="disabled"
   >
     <NumberFieldRoot
-      :id="id"
       v-model="model"
       class="base-number-field-shell base-field-shell"
       :min="min"
       :max="max"
       :step="step"
-      :disabled="disabled"
     >
       <NumberFieldDecrement class="base-number-field-btn">
         <BaseIcon name="chevronDown" :size="12" />
@@ -24,9 +21,6 @@
       <NumberFieldInput
         class="base-number-field-input"
         :aria-label="label ? undefined : ariaLabel"
-        :aria-labelledby="labelledBy"
-        :aria-describedby="describedBy"
-        :aria-invalid="(fieldInvalid && !disabled) || undefined"
       />
       <NumberFieldIncrement class="base-number-field-btn">
         <BaseIcon name="chevronUp" :size="12" />
@@ -39,9 +33,8 @@
 /**
  * A numeric field: min/max clamping, arrow/Page/Home/End stepping, and
  * scroll-to-adjust are Reka UI's NumberField; a plain `<input
- * type="number">` only enforces min/max on its spinners. Reka's Field
- * doesn't know NumberField, so the input takes BaseField's wiring from its
- * slot props.
+ * type="number">` only enforces min/max on its spinners. The input takes
+ * its label, hint, error and disabled wiring from the surrounding BaseField.
  */
 import {
   NumberFieldDecrement,

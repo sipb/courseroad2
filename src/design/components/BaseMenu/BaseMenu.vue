@@ -11,7 +11,6 @@
         :collision-padding="8"
         loop
         v-bind="$attrs"
-        @escape-key-down="onEscapeKeyDown"
       >
         <slot />
       </DropdownMenuContent>
@@ -42,14 +41,6 @@ const { align = "start" } = defineProps<{
 }>();
 
 const open = defineModel<boolean>({ required: true });
-
-function onEscapeKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented) {
-    return;
-  }
-  event.preventDefault();
-  open.value = false;
-}
 </script>
 
 <style>
