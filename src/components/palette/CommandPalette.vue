@@ -155,7 +155,12 @@
 
         <div v-if="catalog.failed.value" class="palette-empty" role="alert">
           The subject catalog didn't load.
-          <BaseButton variant="link" size="sm" @click="catalog.refetch()">
+          <BaseButton
+            variant="link"
+            size="sm"
+            :loading="catalog.fetching.value"
+            @click="catalog.refetch()"
+          >
             Try again
           </BaseButton>
         </div>

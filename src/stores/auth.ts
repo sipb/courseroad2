@@ -27,10 +27,9 @@ import {
   toServerSemester,
 } from "../lib/offering";
 import {
-  DEFAULT_ROAD_ID,
   emptySelectedSubjects,
   formatRoadContents,
-  isPristineRoad,
+  isUnusedStarter,
   reconcileManualProgress,
   renumberName,
   sanitizeRoad,
@@ -363,13 +362,15 @@ export const useAuthStore = defineStore("auth", {
         }
         // Drop the pre-login placeholder only if still the untouched default, by
         // content (justLoaded flipped earlier); real work migrates in the loop above.
-        const defaultRoad = store.roads[DEFAULT_ROAD_ID];
-        if (
-          fileKeys.length > 0 &&
-          defaultRoad !== undefined &&
-          isPristineRoad(defaultRoad)
-        ) {
-          store.deleteRoad(DEFAULT_ROAD_ID);
+        if (fileKeys.length > 0) {
+          for (const id of Object.keys(store.roads)) {
+            if (isUnusedStarter(id, store.roads[id])) {
+              store.deleteRoad(id);
+            }
+          }
+        } else if (Object.keys(store.roads).length === 0) {
+          // Every road was deleted on another device.
+          store.addStarterRoad();
         }
         if (routeRoadID !== undefined && fileKeys.includes(routeRoadID)) {
           store.setActiveRoad(routeRoadID);
@@ -747,10 +748,7 @@ export const useAuthStore = defineStore("auth", {
           // Server-backed road; the cloud copy is authoritative.
           continue;
         }
-        if (
-          roadID === DEFAULT_ROAD_ID &&
-          isPristineRoad(store.roads[DEFAULT_ROAD_ID])
-        ) {
+        if (isUnusedStarter(roadID, store.roads[roadID])) {
           continue;
         }
         if (this.newRoads.indexOf(roadID) === -1) {
@@ -779,18 +777,13 @@ export const useAuthStore = defineStore("auth", {
 
     /** Conflict: keep the cloud version. */
     updateLocal(roadID: string) {
-      if (this.conflictInfo === undefined) {
+      if (this.conflictInfo?.other_contents === undefined) {
+        // Nothing to load: a road deleted elsewhere goes through roadOps.
         return;
       }
       if (!(roadID in useCourseDataStore().roads)) {
         // Deleted while the dialog was open.
         this.resolveConflict();
-        return;
-      }
-      if (this.conflictInfo.other_contents === undefined) {
-        // The cloud's version is that the road is deleted.
-        this.resolveConflict();
-        this.deleteRoad(roadID);
         return;
       }
       const remoteRoad = {
@@ -810,8 +803,10 @@ export const useAuthStore = defineStore("auth", {
       this.resolveConflict();
     },
 
-    deleteRoad(requestedID: string) {
+    /** Returns the id of the empty road that replaced the only one, if any. */
+    deleteRoad(requestedID: string): string | undefined {
       const store = useCourseDataStore();
+      let starterID: string | undefined;
       // Undo and redo may pass a temporary key the first save renamed.
       const roadID = store.liveRoadKey(requestedID);
       if (store.activeRoad === roadID) {
@@ -826,7 +821,7 @@ export const useAuthStore = defineStore("auth", {
             store.setActiveRoad(withoutRoad[roadIndex - 1]);
           }
         } else {
-          store.setActiveRoad("");
+          starterID = store.addStarterRoad();
         }
       }
       store.deleteRoad(roadID);
@@ -848,6 +843,7 @@ export const useAuthStore = defineStore("auth", {
         // notifies with save:false, so persist here.
         this.saveLocal();
       }
+      return starterID;
     },
 
     setTabID() {

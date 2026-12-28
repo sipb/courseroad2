@@ -321,6 +321,14 @@ const saveState = computed<SaveState>(() => {
       tone: "busy",
     };
   }
+  if (auth.conflictInfo !== undefined) {
+    return {
+      label: "Not saved",
+      icon: "cloudAlert",
+      detail: "Choose which version of this road to keep.",
+      tone: "warn",
+    };
+  }
   if (auth.currentlySaving) {
     return {
       label: "Saving...",

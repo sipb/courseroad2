@@ -370,3 +370,14 @@ export function isPristineRoad(road: Road): boolean {
     programs[0] === "girs"
   );
 }
+
+/** Key for the road that replaces the only one. Never reused, so undo
+ *  entries for an earlier starter don't land on it. */
+export function newStarterID(): string {
+  return `$defaultroad${Date.now()}$`;
+}
+
+/** A road the app made that nobody has touched: not worth saving. */
+export function isUnusedStarter(id: string, road: Road): boolean {
+  return /^\$defaultroad\d*\$$/.test(id) && isPristineRoad(road);
+}

@@ -109,13 +109,13 @@ export default defineConfig(({ mode }) => ({
     coverage: {
       provider: "v8",
       include: ["src/lib/**", "src/stores/**"],
-      // Floors sit five points under the 2026-10-26 baseline: a ratchet
+      // Floors sit five points under the 2026-12-27 baseline: a ratchet
       // against regression, not a target.
       thresholds: {
-        statements: 72,
-        branches: 65,
-        functions: 72,
-        lines: 72,
+        statements: 76,
+        branches: 69,
+        functions: 77,
+        lines: 76,
       },
     },
   },

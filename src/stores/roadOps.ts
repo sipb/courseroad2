@@ -7,7 +7,13 @@
 import { toRaw } from "vue";
 import { toast } from "../design/toast";
 import { downloadRoadFile } from "../lib/download";
-import { emptySelectedSubjects, newRoad, renumberName } from "../lib/roads";
+import {
+  DEFAULT_ROAD_NAME,
+  emptySelectedSubjects,
+  isUnusedStarter,
+  newRoad,
+  renumberName,
+} from "../lib/roads";
 import type { ProgressAssertion, Road, SelectedSubject } from "../lib/types";
 import { useAuthStore } from "./auth";
 import { useCourseDataStore } from "./courseData";
@@ -183,12 +189,27 @@ export async function deleteRoadWithUndo(roadID: string): Promise<void> {
     if (!auth.newRoads.includes(id)) {
       auth.newRoads.push(id);
     }
+    // The empty stand-in goes, unless it has been used or renamed.
+    if (
+      starterID !== undefined &&
+      store.roads[starterID]?.name === DEFAULT_ROAD_NAME &&
+      isUnusedStarter(starterID, store.roads[starterID])
+    ) {
+      store.deleteRoad(starterID);
+    }
   };
-  auth.deleteRoad(roadID);
+  let starterID = auth.deleteRoad(roadID);
   history.record(
     `Deleted road “${name}”`,
     restore,
-    () => auth.deleteRoad(roadID),
+    () => {
+      const previous = starterID;
+      starterID = auth.deleteRoad(roadID);
+      if (previous !== undefined && starterID !== undefined) {
+        // Later redo entries still name the previous one.
+        store.aliasRoadKey(previous, starterID);
+      }
+    },
     roadID,
   );
   // Captured by identity: matching on the label can hit a different road

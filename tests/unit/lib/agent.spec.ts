@@ -35,6 +35,13 @@ describe("getAgent", () => {
     expect(getAgent("3")).toMatch(/^.* .* Tab 3 #[0-9a-z]{5}$/);
   });
 
+  it("names an unrecognized browser", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64) Something",
+    );
+    expect(agentLabel(getAgent("1"))).toBe("Linux Browser Tab 1");
+  });
+
   it("stays the same within a page load", () => {
     expect(getAgent("1")).toBe(getAgent("1"));
   });

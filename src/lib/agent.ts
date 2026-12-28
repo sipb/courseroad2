@@ -19,11 +19,8 @@ function readTabs(): TabIds | undefined {
 /** FireRoad's column length; a label it cut short would never match again. */
 const AGENT_MAX_LENGTH = 50;
 
-/**
- * FireRoad overwrites without a conflict when the last save has the same
- * agent. Tab ids repeat across devices and in duplicated tabs, so each page
- * load adds its own code.
- */
+/** New each page load. FireRoad overwrites without a conflict when agents
+ *  match, and tab ids repeat across devices and duplicated tabs. */
 const loadCode = Math.floor(Math.random() * 36 ** 5)
   .toString(36)
   .padStart(5, "0");
@@ -31,7 +28,7 @@ const loadCode = Math.floor(Math.random() * 36 ** 5)
 /** Agent string sent with every road save. */
 export function getAgent(tabID: string): string {
   const ua = UAParser(navigator.userAgent);
-  const client = (ua.os.name ?? "") + " " + ua.browser.name;
+  const client = (ua.os.name ?? "") + " " + (ua.browser.name ?? "Browser");
   const suffix = ` Tab ${tabID} #${loadCode}`;
   return client.slice(0, AGENT_MAX_LENGTH - suffix.length) + suffix;
 }

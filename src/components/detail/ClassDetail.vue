@@ -20,7 +20,13 @@
     </div>
     <div v-if="catalogFailed" class="detail-pending" role="alert">
       <p>The subject catalog didn't load, so there are no details to show.</p>
-      <BaseButton size="sm" @click="refetchCatalog()">Try again</BaseButton>
+      <BaseButton
+        size="sm"
+        :loading="catalogFetching"
+        @click="refetchCatalog()"
+      >
+        Try again
+      </BaseButton>
     </div>
     <div v-else class="detail-pending" role="status">
       <p>Loading details for {{ trail[activeIndex] }}...</p>
@@ -530,7 +536,11 @@ const unlockLimit = ref(24);
 /* The viewed classes form one navigation trail; the active crumb is shown. */
 const trail = computed(() => store.classInfoStack);
 const activeIndex = computed(() => store.activeClassIndex);
-const { failed: catalogFailed, refetch: refetchCatalog } = useCatalogState();
+const {
+  failed: catalogFailed,
+  fetching: catalogFetching,
+  refetch: refetchCatalog,
+} = useCatalogState();
 
 const subject = computed<Subject | undefined>(() => {
   const currentID = store.classInfoStack[store.activeClassIndex];

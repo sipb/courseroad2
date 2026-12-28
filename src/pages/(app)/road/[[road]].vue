@@ -121,7 +121,12 @@
             <strong>The subject catalog didn't load.</strong>
             <span>Check your connection and try again.</span>
           </div>
-          <BaseButton variant="primary" size="sm" @click="refetchSubjects()">
+          <BaseButton
+            variant="primary"
+            size="sm"
+            :loading="catalogFetching"
+            @click="refetchSubjects()"
+          >
             Try again
           </BaseButton>
         </div>
@@ -244,7 +249,8 @@ const auth = useAuthStore();
 const isMobile = useIsMobile();
 const subjectsQuery = useSubjectsQuery();
 const { error: subjectsError, refetch: refetchSubjects } = subjectsQuery;
-const { loading: catalogLoading } = useCatalogState(subjectsQuery);
+const { loading: catalogLoading, fetching: catalogFetching } =
+  useCatalogState(subjectsQuery);
 
 const footLinksOpen = ref(false);
 /** Which pane shows below 860px; MobileNav switches it. */

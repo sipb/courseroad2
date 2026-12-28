@@ -4,6 +4,8 @@
     label="Save conflict"
     width="680px"
     :dismissible="false"
+    :auto-focus="false"
+    :initial-focus="deletedElsewhere ? '.keep-copy' : undefined"
   >
     <div v-if="conflictInfo !== undefined" class="conflict">
       <header class="conflict-head">
@@ -25,11 +27,12 @@
       </header>
 
       <div v-if="deletedElsewhere" class="conflict-actions">
-        <BaseButton variant="danger" @click="auth.updateLocal(conflictInfo.id)">
+        <BaseButton variant="danger" @click="deleteHere(conflictInfo.id)">
           Delete it here too
         </BaseButton>
         <BaseButton
           variant="primary"
+          class="keep-copy"
           @click="auth.updateRemote(conflictInfo.id)"
         >
           Keep this copy
@@ -94,6 +97,7 @@ import { flatten } from "../../lib/types";
 import type { SelectedSubject } from "../../lib/types";
 import { useAuthStore } from "../../stores/auth";
 import { useCourseDataStore } from "../../stores/courseData";
+import { deleteRoadWithUndo } from "../../stores/roadOps";
 
 const auth = useAuthStore();
 const store = useCourseDataStore();
@@ -106,6 +110,11 @@ const deletedElsewhere = computed(
     conflictInfo.value !== undefined &&
     conflictInfo.value.other_contents === undefined,
 );
+
+function deleteHere(roadID: string) {
+  auth.resolveConflict();
+  void deleteRoadWithUndo(roadID);
+}
 
 const localFlatSubjects = computed<SelectedSubject[]>(() => {
   if (conflictInfo.value === undefined) {
@@ -209,7 +218,7 @@ function isChanged(subjectIndex: number, side: string): boolean {
 }
 .conflict-cols {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   padding: 0 var(--space-5) var(--space-5);
   overflow-y: auto;
@@ -240,6 +249,7 @@ function isChanged(subjectIndex: number, side: string): boolean {
   font: var(--text-small);
   color: var(--base-ink);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .col-subjects {
   display: flex;
@@ -259,5 +269,11 @@ function isChanged(subjectIndex: number, side: string): boolean {
   background: var(--base-info-tint);
   color: var(--base-info);
   font-weight: 600;
+}
+/* Below this, two columns wrap the facts to a word a line. */
+@media (max-width: 480px) {
+  .conflict-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

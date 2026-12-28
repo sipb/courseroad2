@@ -28,6 +28,8 @@ import { buildIndex, parseGenericCourses } from "../lib/genericCourses";
 import {
   DEFAULT_ROAD_ID,
   DEFAULT_ROAD_NAME,
+  newRoad,
+  newStarterID,
   emptySelectedSubjects,
   migrateOldSubjects,
 } from "../lib/roads";
@@ -376,6 +378,14 @@ export const useCourseDataStore = defineStore("courseData", {
     clearClassInfoStack() {
       this.classInfoStack = [];
       this.activeClassIndex = 0;
+    },
+
+    /** An empty road in place of the last one, so there is always one open. */
+    addStarterRoad(): string {
+      const id = newStarterID();
+      this.roads[id] = newRoad(DEFAULT_ROAD_NAME);
+      this.setActiveRoad(id);
+      return id;
     },
 
     deleteRoad(id: string) {

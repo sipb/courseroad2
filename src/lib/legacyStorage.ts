@@ -15,7 +15,7 @@ import {
 } from "./appStorage";
 import { cookies } from "./cookies";
 import { sanitizeRoadMap } from "./persistedStore";
-import { DEFAULT_ROAD_ID, isPristineRoad, uniqueRoadName } from "./roads";
+import { isUnusedStarter, uniqueRoadName } from "./roads";
 import type { Road } from "./types";
 
 /** Cosmetic "already seen it" flags. Worst case they hide a one-off notice. */
@@ -45,11 +45,8 @@ function roadHash(road: Road): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/**
- * Bring in roads the old app saved since the last boot. A road already
- * imported is skipped even if deleted here since. One the old app changed
- * updates its copy if that is untouched, else arrives as a new road.
- */
+/** Bring in roads the old app saved since the last boot. One it changed
+ *  updates its copy here if that is untouched, else arrives as a new road. */
 function importCookieRoads(): void {
   if (readValue<string>(STORAGE_KEYS.consent) === "optout") {
     return;
@@ -74,12 +71,13 @@ function importCookieRoads(): void {
   let added = false;
 
   for (const [cookieID, road] of Object.entries(cookieRoads)) {
-    if (cookieID === DEFAULT_ROAD_ID && isPristineRoad(road)) {
+    if (isUnusedStarter(cookieID, road)) {
       continue;
     }
     const hash = roadHash(road);
     const last = imported.get(cookieID);
     if (last?.hash === hash) {
+      // Imported before; skipped even if deleted here since.
       continue;
     }
     recorded = true;

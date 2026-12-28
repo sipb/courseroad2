@@ -13,9 +13,11 @@
     v-else
     class="base-button"
     :class="classes"
-    :disabled="disabled || loading"
+    :disabled="disabled"
+    :aria-disabled="loading || undefined"
     :aria-busy="loading || undefined"
     :type="type"
+    @click.capture="blockWhileLoading"
   >
     <span v-if="loading" class="base-spinner" aria-hidden="true" />
     <slot />
@@ -62,6 +64,14 @@ const classes = computed(() => [
   `s-${size}`,
   { "icon-only": iconOnly, "is-loading": loading },
 ]);
+
+/** Not the disabled attribute, which would drop keyboard focus. */
+function blockWhileLoading(event: Event) {
+  if (loading) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}
 </script>
 
 <style scoped>

@@ -42,6 +42,34 @@ test("undo of an edit on another road switches to that road first", async ({
     .toContain("/road/$1$");
 });
 
+test("deleting the only road opens an empty one, and undo swaps back", async ({
+  context,
+  page,
+}) => {
+  await mockFireroad(context);
+  await seedReturningVisitor(context);
+  await seedLocalRoads(context, {
+    $0$: {
+      name: "Only plan",
+      coursesOfStudy: ["girs"],
+      subjects: [{ subject_id: "8.01", semester: 1 }],
+    },
+  });
+  await page.goto("/");
+  await cy(page, "roadSwitcher").click();
+  await page.locator(".road-name", { hasText: "Only plan" }).hover();
+  await cy(page, "deleteRoadButton").click({ force: true });
+
+  await expect(cy(page, "roadSwitcher")).toContainText("My First Road");
+  await expect(page.getByText("Add your first subject")).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(cy(page, "roadSwitcher")).toContainText("Only plan");
+  await expect(cy(page, "classInSemester1_8_01")).toBeVisible();
+  await cy(page, "roadSwitcher").click();
+  await expect(page.locator(".road-name")).toHaveCount(1);
+});
+
 test.describe("coarse pointer", () => {
   test.use({
     viewport: { width: 375, height: 812 },

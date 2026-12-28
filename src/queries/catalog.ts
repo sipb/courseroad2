@@ -79,6 +79,7 @@ export function useCatalogState(
   return {
     loading: computed(() => empty.value && query.status.value === "pending"),
     failed: computed(() => empty.value && query.error.value !== null),
+    fetching: computed(() => query.asyncStatus.value === "loading"),
     refetch: () => query.refetch(),
   };
 }

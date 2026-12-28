@@ -14,6 +14,7 @@ vi.mock("../../../src/queries/catalog", async () => {
     useCatalogState: () => ({
       loading: computed(() => catalogState.loading),
       failed: computed(() => catalogState.failed),
+      fetching: computed(() => false),
       refetch: () => {},
     }),
   };

@@ -18,6 +18,7 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
 }));
 
 import ConflictDialog from "../../../src/components/sheets/ConflictDialog.vue";
+import { toast } from "../../../src/design/toast";
 import { useAuthStore } from "../../../src/stores/auth";
 import {
   onRoadChange,
@@ -405,6 +406,8 @@ describe("saving a road deleted on another device", () => {
     await vi.advanceTimersByTimeAsync(600);
     mount(ConflictDialog, { attachTo: document.body });
     await flushPromises();
+    // Vue ignores a click in the millisecond its listener was attached.
+    vi.advanceTimersByTime(1);
   }
   const press = (label: string) =>
     [...document.querySelectorAll("button")]
@@ -441,6 +444,25 @@ describe("saving a road deleted on another device", () => {
     expect(store.activeRoad in store.roads).toBe(true);
     expect(mocks.syncRoad).toHaveBeenCalledTimes(1);
     expect(useAuthStore().conflictDialog).toBe(false);
+  });
+
+  it("undo brings the deleted road back before older edits", async () => {
+    history.clear();
+    await openConflict();
+    press("Delete it here too");
+    await vi.advanceTimersByTimeAsync(600);
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 77, result: "update_remote" },
+    });
+
+    expect(history.undo()).toBe("Deleted road “Road”");
+    await vi.advanceTimersByTimeAsync(600);
+    const { roads } = useCourseDataStore();
+    expect(roads["77"].contents.selectedSubjects[1]).toHaveLength(1);
+
+    history.undo();
+    expect(roads["77"].contents.selectedSubjects[1]).toHaveLength(0);
   });
 });
 
@@ -491,6 +513,90 @@ describe("redoing a manual count after the road object was replaced", () => {
   });
 });
 
+describe("deleting the only road", () => {
+  async function deleteOnly(id = "42") {
+    history.clear();
+    const store = useCourseDataStore();
+    store.roads = {};
+    seedRoad(id);
+    await deleteRoadWithUndo(id);
+    return store;
+  }
+
+  it("starts an empty one, saved only once it is edited", async () => {
+    const store = await deleteOnly();
+    const ids = Object.keys(store.roads);
+    expect(ids).toHaveLength(1);
+    expect(store.activeRoad).toBe(ids[0]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(mocks.syncRoad).not.toHaveBeenCalled();
+    expect(useAuthStore().getNewRoadData()).toEqual({});
+
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 77, result: "update_remote" },
+    });
+    addSubject("6.1010");
+    await vi.advanceTimersByTimeAsync(600);
+    expect(Object.keys(store.roads)).toEqual(["77"]);
+    expect(store.activeRoad).toBe("77");
+  });
+
+  for (const id of ["42", "$defaultroad$"]) {
+    it(`undo swaps the untouched replacement back for ${id}`, async () => {
+      const store = await deleteOnly(id);
+      history.undo();
+      expect(Object.values(store.roads).map((r) => r.name)).toEqual(["Road"]);
+      expect(store.activeRoad).toBe(store.liveRoadKey(id));
+    });
+  }
+
+  it("the toast's undo keeps a replacement already in use", async () => {
+    useAuthStore().loggedIn = false;
+    const store = await deleteOnly("$defaultroad$");
+    const replacement = store.activeRoad;
+    addSubject("6.1010");
+    toast.state.toasts
+      .filter((t) => t.message === "Deleted “Road”")
+      .pop()!
+      .action!.handler();
+
+    expect(Object.keys(store.roads)).toHaveLength(2);
+    expect(store.roads["$defaultroad$"].name).toBe("Road");
+    expect(store.roads[replacement].contents.selectedSubjects[1]).toHaveLength(
+      1,
+    );
+  });
+
+  it("redo reaches edits made to the replacement", async () => {
+    useAuthStore().loggedIn = false;
+    const store = await deleteOnly();
+    addSubject("6.1010");
+    history.undo();
+    history.undo();
+    history.redo();
+    history.redo();
+    expect(Object.keys(store.roads)).toHaveLength(1);
+    expect(
+      store.roads[store.activeRoad].contents.selectedSubjects[1],
+    ).toHaveLength(1);
+  });
+
+  it("an account emptied on another device opens on an empty road", async () => {
+    const store = useCourseDataStore();
+    store.roads = {};
+    seedRoad("42");
+    mocks.getRoads.mockResolvedValue({
+      status: 200,
+      data: { success: true, files: {} },
+    });
+    await useAuthStore().getUserData();
+    expect(Object.keys(store.roads)).toHaveLength(1);
+    expect(store.activeRoad in store.roads).toBe(true);
+    expect("42" in store.roads).toBe(false);
+  });
+});
+
 describe("undoing a delete twice", () => {
   // The second restore reuses a temporary key whose alias still points at
   // the server id the first restore was saved under.
@@ -514,6 +620,6 @@ describe("undoing a delete twice", () => {
     expect(store.liveRoadKey("42")).toBe(restored[0]);
 
     history.redo();
-    expect(Object.keys(store.roads)).toEqual([]);
+    expect(restored[0] in store.roads).toBe(false);
   });
 });
