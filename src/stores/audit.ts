@@ -37,6 +37,8 @@ export const useAuditStore = defineStore("audit", {
     previewProgram: null as string | null,
     previewTree: null as RequirementNode | null,
     previewLoading: false,
+    /** Bumped by every preview start and clear; an older response is dropped. */
+    previewGeneration: 0,
     /**
      * Expansion state for the audit tree, kept here so it survives a
      * section or row unmounting (a closed branch, a road switch and back).
@@ -100,26 +102,30 @@ export const useAuditStore = defineStore("audit", {
       this.loadProgramUrl(programKey);
       this.previewTree = null;
       this.previewLoading = true;
+      // Not the program key: a road change re-previews the same program.
+      const generation = ++this.previewGeneration;
       try {
         const response = await fireroad.getProgress(
           programKey,
           formatRoadContents(activeRoad.contents),
         );
-        // Discard stale responses if the preview changed meanwhile
-        if (this.previewProgram === programKey) {
+        if (this.previewGeneration === generation) {
           this.previewTree = response.data;
         }
       } catch (e) {
         console.warn(`Preview fetch failed for ${programKey}:`, e);
-        if (this.previewProgram === programKey) {
+        if (this.previewGeneration === generation) {
           this.clearPreview();
         }
       } finally {
-        this.previewLoading = false;
+        if (this.previewGeneration === generation) {
+          this.previewLoading = false;
+        }
       }
     },
 
     clearPreview() {
+      this.previewGeneration++;
       this.previewProgram = null;
       this.previewTree = null;
       this.previewLoading = false;
@@ -137,9 +143,9 @@ export const useAuditStore = defineStore("audit", {
     /** Applies a fetched requirements list; the fetch itself is
      * queries/catalog.ts's useReqListQuery, a Pinia Colada query. */
     applyReqList(data: Record<string, Omit<ReqListEntry, "key">>) {
-      this.reqList = Object.keys(data)
-        .map((m) => Object.assign(data[m], { key: m }))
-        .sort() as ReqListEntry[];
+      this.reqList = Object.keys(data).map((m) =>
+        Object.assign(data[m], { key: m }),
+      );
     },
 
     /**

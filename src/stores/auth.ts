@@ -422,7 +422,7 @@ export const useAuthStore = defineStore("auth", {
           continue;
         }
         const localName = store.roads[roadID].name;
-        if (cloudNames.indexOf(localName) >= 0) {
+        if (cloudNames.includes(localName)) {
           const renumberedName = renumberName(
             localName,
             cloudNames as string[],
@@ -751,7 +751,7 @@ export const useAuthStore = defineStore("auth", {
         if (isUnusedStarter(roadID, store.roads[roadID])) {
           continue;
         }
-        if (this.newRoads.indexOf(roadID) === -1) {
+        if (!this.newRoads.includes(roadID)) {
           this.newRoads.push(roadID);
         }
         newRoadData[roadID] = store.roads[roadID];
@@ -830,7 +830,7 @@ export const useAuthStore = defineStore("auth", {
         this.newRoads.splice(newRoadIndex, 1);
       }
       if (this.loggedIn) {
-        if (roadID.indexOf("$") < 0) {
+        if (!roadID.includes("$")) {
           // The road is already gone locally (optimistic delete with undo);
           // a failed server delete only means it may reappear on the next
           // sync.

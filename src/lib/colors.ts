@@ -79,20 +79,18 @@ export const CUSTOM_COLOR_COUNT = CUSTOM_COLORS.length;
 export function courseColorClassFromId(id: string | undefined): string {
   if (id !== undefined) {
     let course = id.split(".")[0];
-    if (course.indexOf("GIR:") >= 0) {
+    if (course.includes("GIR:")) {
       course =
         course.substring(0, course.indexOf("GIR:")) +
         course.substring(course.indexOf("GIR:") + 4);
     }
-    const girAttrs = course
-      .split(" ")
-      .filter((c) => VALID_GENERIC.indexOf(c) >= 0);
-    if (VALID_COURSES.indexOf(course) !== -1) {
+    const girAttrs = course.split(" ").filter((c) => VALID_GENERIC.includes(c));
+    if (VALID_COURSES.includes(course)) {
       return "course-" + course;
     } else if (girAttrs.length > 0) {
       if (girAttrs.length === 1) {
         const attr = girAttrs[0];
-        if (attr.indexOf("HASS") === 0 || attr.indexOf("CI") === 0) {
+        if (attr.startsWith("HASS") || attr.startsWith("CI")) {
           return "generic-" + course;
         }
       }

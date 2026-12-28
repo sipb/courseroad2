@@ -1095,9 +1095,9 @@ export const useConnectionsStore = defineStore("connections", () => {
     // pushes and shifts in one step. Undefined when nothing was recorded,
     // so the toast undoes nothing rather than the wrong entry.
     const stack = history.state.undoStack;
-    const topBefore = stack[stack.length - 1];
+    const topBefore = stack.at(-1);
     courseData.addAtPlaceholder(index);
-    const topAfter = stack[stack.length - 1];
+    const topAfter = stack.at(-1);
     const placementEntry = topAfter !== topBefore ? topAfter : undefined;
     // Now on the road, so its grid row has changed.
     relayout();
@@ -1107,8 +1107,7 @@ export const useConnectionsStore = defineStore("connections", () => {
     toast.undoable(`Added ${subject.subject_id} to ${label}`, () => {
       if (
         placementEntry !== undefined &&
-        history.state.undoStack[history.state.undoStack.length - 1] ===
-          placementEntry
+        history.state.undoStack.at(-1) === placementEntry
       ) {
         history.undo();
       }

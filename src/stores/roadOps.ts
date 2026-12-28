@@ -117,7 +117,7 @@ export async function duplicateRoad(sourceID: string): Promise<void> {
     name,
     src.contents.coursesOfStudy.slice(0),
     JSON.parse(JSON.stringify(src.contents.selectedSubjects)),
-    Object.assign({}, src.contents.progressOverrides),
+    { ...src.contents.progressOverrides },
     structuredClone(toRaw(src.contents.progressAssertions)),
   );
   history.record(
@@ -130,7 +130,7 @@ export async function duplicateRoad(sourceID: string): Promise<void> {
           name,
           src.contents.coursesOfStudy.slice(0),
           JSON.parse(JSON.stringify(src.contents.selectedSubjects)),
-          Object.assign({}, src.contents.progressOverrides),
+          { ...src.contents.progressOverrides },
           structuredClone(toRaw(src.contents.progressAssertions)),
         ),
         ignoreSet: false,
@@ -215,13 +215,15 @@ export async function deleteRoadWithUndo(roadID: string): Promise<void> {
   // Captured by identity: matching on the label can hit a different road
   // with the same name and leave the real entry armed for a later redo.
   const stack = history.state.undoStack;
-  const deletionEntry = stack[stack.length - 1];
+  const deletionEntry = stack.at(-1);
   toast.undoable(`Deleted “${name}”`, () => {
-    if (stack[stack.length - 1] === deletionEntry) {
+    if (stack.at(-1) === deletionEntry) {
       history.undo();
     } else {
       history.silence(restore);
-      history.drop(deletionEntry);
+      if (deletionEntry !== undefined) {
+        history.drop(deletionEntry);
+      }
     }
   });
 }

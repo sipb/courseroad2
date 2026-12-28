@@ -52,11 +52,11 @@ export const history = {
 
   /** Next undoable action's label (for tooltips/menus), if any. */
   get undoLabel(): string | undefined {
-    return state.undoStack[state.undoStack.length - 1]?.label;
+    return state.undoStack.at(-1)?.label;
   },
 
   get redoLabel(): string | undefined {
-    return state.redoStack[state.redoStack.length - 1]?.label;
+    return state.redoStack.at(-1)?.label;
   },
 
   record(

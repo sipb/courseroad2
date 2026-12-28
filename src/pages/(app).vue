@@ -234,7 +234,7 @@ const stopRoadChange = onRoadChange((event) => {
 watch(
   () => store.activeRoad,
   (newRoad) => {
-    if (store.unretrieved.indexOf(newRoad) >= 0 && !auth.gettingUserData) {
+    if (store.unretrieved.includes(newRoad) && !auth.gettingUserData) {
       // retrieveRoad's setRoad notifies "all" for the (now active) road,
       // which runs the audit once the fetch lands.
       void auth.retrieveRoad(newRoad);

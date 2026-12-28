@@ -320,7 +320,7 @@ export function renumberName(name: string, otherNames: string[]): string {
   let copyIndex = 2;
   while (newName === undefined) {
     const copyName = name + " (" + copyIndex + ")";
-    if (otherNames.indexOf(copyName) === -1) {
+    if (!otherNames.includes(copyName)) {
       newName = copyName;
     }
     copyIndex++;
@@ -358,7 +358,7 @@ export function otherRoadHasName(
   const otherRoadNames = Object.keys(roads).map((road) =>
     road === roadID ? undefined : roads[road].name.toLowerCase(),
   );
-  return otherRoadNames.indexOf(roadName.toLowerCase()) >= 0;
+  return otherRoadNames.includes(roadName.toLowerCase());
 }
 
 /** An untouched starter road: no subjects placed, only the GIRs program. */

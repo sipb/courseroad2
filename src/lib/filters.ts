@@ -173,11 +173,10 @@ export class RegexFilter extends Filter<string> {
     const regexPriorities: string[][] = [[]];
     let indexMap = [0];
 
-    priorityOrder.reverse();
-    for (let p = 0; p < priorityOrder.length; p++) {
-      const isPrioritized = priorityDirections[priorityOrder[p]];
+    for (const priority of [...priorityOrder].reverse()) {
+      const isPrioritized = priorityDirections[priority];
       const arrayWithPriority = regexPriorities.map((funcNames) =>
-        funcNames.concat([priorityOrder[p]]),
+        funcNames.concat([priority]),
       );
       regexPriorities.push(...arrayWithPriority);
       const priorityIndices = indexMap.map((i) => i + indexMap.length);

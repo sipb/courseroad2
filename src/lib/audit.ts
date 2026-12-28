@@ -68,7 +68,7 @@ export function assignListIDs(
 ): RequirementNode {
   if ("reqs" in req && req.reqs !== undefined && "list-id" in req) {
     let currentListID = req["list-id"] as string;
-    if (currentListID.indexOf(".reql") >= 0) {
+    if (currentListID.includes(".reql")) {
       // top-level lists have .reql at the end; remove it
       req["list-id"] = currentListID.substring(
         0,

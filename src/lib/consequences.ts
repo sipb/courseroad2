@@ -26,7 +26,7 @@ export function requirementTokens(reqString: string | undefined): string[] {
     .replace(/''/g, '"')
     .split(/[(),/]/)
     .map((token) => token.trim())
-    .filter((token) => token.length > 0 && token.indexOf('"') === -1);
+    .filter((token) => token.length > 0 && !token.includes('"'));
 }
 
 export interface Consequences {

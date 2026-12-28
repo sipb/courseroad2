@@ -31,13 +31,13 @@ export function classSatisfies(
 
   if (
     subj.equivalent_subjects !== undefined &&
-    subj.equivalent_subjects.indexOf(req) >= 0
+    subj.equivalent_subjects.includes(req)
   ) {
     return true;
   }
 
   // ex: 6.00 satisfies the 6.0001 requirement
-  if (subj.children !== undefined && subj.children.indexOf(req) >= 0) {
+  if (subj.children !== undefined && subj.children.includes(req)) {
     return true;
   }
 
@@ -46,22 +46,22 @@ export function classSatisfies(
     const parentCourse =
       catalog.subjectsInfo[catalog.subjectsIndex[subj.parent]];
     if (parentCourse !== undefined && parentCourse.children !== undefined) {
-      if (parentCourse.children.every((sid) => allSubjects.indexOf(sid) >= 0)) {
+      if (parentCourse.children.every((sid) => allSubjects.includes(sid))) {
         return true;
       }
     }
   }
 
-  if (req.indexOf(".") === -1) {
-    if (req.indexOf("GIR:") >= 0) {
+  if (!req.includes(".")) {
+    if (req.includes("GIR:")) {
       req = req.substring(4);
       return subj.gir_attribute === req;
-    } else if (req.indexOf("HASS") >= 0) {
+    } else if (req.includes("HASS")) {
       return (
         subj.hass_attribute !== undefined &&
-        subj.hass_attribute.split(",").indexOf(req) >= 0
+        subj.hass_attribute.split(",").includes(req)
       );
-    } else if (req.indexOf("CI") >= 0) {
+    } else if (req.includes("CI")) {
       return subj.communication_requirement === req;
     }
   }
@@ -76,7 +76,7 @@ export function convertReqToID(category: string): RegExp | string {
   // The second test asks whether the first quote sits at the end, not
   // endsWith, so an interior quote suppresses the strip. Pinned in
   // requirements.spec.ts.
-  if (category.indexOf('"') === 0) {
+  if (category.startsWith('"')) {
     category = category.slice(1);
   }
   if (category.indexOf('"') === category.length - 1) {
@@ -218,7 +218,7 @@ export function reqsFulfilled(
   const splitReq: string[] = reqString.split(/(,|\(|\)|\/)/);
   let skipNumber: number | undefined;
   for (let i = 0; i < splitReq.length; i++) {
-    if (splitReq[i].indexOf('"') >= 0 && i !== skipNumber) {
+    if (splitReq[i].includes('"') && i !== skipNumber) {
       // String requirement: "One subject in X" matches ids containing X, any
       // other string is false (misses 21M.283, 24.280, 21L.709/.715/.S96/.S97).
       const req = splitReq[i];
@@ -226,10 +226,10 @@ export function reqsFulfilled(
       let numRequired: number;
       const lowercaseReq = req.toLowerCase();
       if (
-        lowercaseReq.indexOf("one subject in") >= 0 ||
-        lowercaseReq.indexOf("two subjects in") >= 0
+        lowercaseReq.includes("one subject in") ||
+        lowercaseReq.includes("two subjects in")
       ) {
-        if (lowercaseReq.indexOf("one subject in") >= 0) {
+        if (lowercaseReq.includes("one subject in")) {
           numRequired = 1;
         } else {
           numRequired = 2;
@@ -274,8 +274,8 @@ export function reqsFulfilled(
       } else {
         splitReq[i] = "false";
       }
-    } else if ("()/, ".indexOf(splitReq[i]) < 0 && i !== skipNumber) {
-      if (allIDs.indexOf(splitReq[i]) >= 0) {
+    } else if (!"()/, ".includes(splitReq[i]) && i !== skipNumber) {
+      if (allIDs.includes(splitReq[i])) {
         splitReq[i] = "true";
       } else {
         const anyClassSatisfies = subjects.some((s) =>

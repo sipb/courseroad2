@@ -103,7 +103,7 @@ export function claimTabID(): string {
     const tabNum = parseInt(existing);
     const tabs = readTabs();
     if (tabs !== undefined) {
-      if (tabs.ids.indexOf(tabNum) === -1) {
+      if (!tabs.ids.includes(tabNum)) {
         tabs.ids.push(tabNum);
         writeValue(STORAGE_KEYS.tabs, { ids: tabs.ids });
       }

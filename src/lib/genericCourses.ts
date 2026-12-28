@@ -90,14 +90,14 @@ export function parseGenericCourses(subjectsInfo: Subject[]): Subject[] {
       undefined,
       undefined,
     );
-    genericCourses.push(
-      Object.assign({}, baseGeneric, offeredGir, {
-        gir_attribute: gir,
-        title: "Generic " + GIR_ATTRIBUTES[gir][0],
-        subject_id: gir,
-        url: baseurl + "&cred=" + GIR_ATTRIBUTES[gir][1] + "&commun_int=*",
-      }),
-    );
+    genericCourses.push({
+      ...baseGeneric,
+      ...offeredGir,
+      gir_attribute: gir,
+      title: "Generic " + GIR_ATTRIBUTES[gir][0],
+      subject_id: gir,
+      url: baseurl + "&cred=" + GIR_ATTRIBUTES[gir][1] + "&commun_int=*",
+    });
   }
   for (const hass in HASS_ATTRIBUTES) {
     const offeredHass = getMatchingAttributes(
@@ -106,34 +106,34 @@ export function parseGenericCourses(subjectsInfo: Subject[]): Subject[] {
       hass,
       undefined,
     );
-    genericCourses.push(
-      Object.assign({}, baseGeneric, offeredHass, {
-        hass_attribute: hass,
-        title: "Generic " + hass,
-        subject_id: hass,
-        url: baseurl + "&cred=" + HASS_ATTRIBUTES[hass][1] + "&commun_int=*",
-      }),
-    );
+    genericCourses.push({
+      ...baseGeneric,
+      ...offeredHass,
+      hass_attribute: hass,
+      title: "Generic " + hass,
+      subject_id: hass,
+      url: baseurl + "&cred=" + HASS_ATTRIBUTES[hass][1] + "&commun_int=*",
+    });
     const offeredHassCI = getMatchingAttributes(
       subjectsInfo,
       undefined,
       hass,
       "CI-H",
     );
-    genericCourses.push(
-      Object.assign({}, baseGeneric, offeredHassCI, {
-        hass_attribute: hass,
-        communication_requirement: "CI-H",
-        title: "Generic CI-H " + hass,
-        subject_id: "CI-H " + hass,
-        url:
-          baseurl +
-          "&cred=" +
-          HASS_ATTRIBUTES[hass][1] +
-          "&commun_int=" +
-          CI_ATTRIBUTES["CI-H"][1],
-      }),
-    );
+    genericCourses.push({
+      ...baseGeneric,
+      ...offeredHassCI,
+      hass_attribute: hass,
+      communication_requirement: "CI-H",
+      title: "Generic CI-H " + hass,
+      subject_id: "CI-H " + hass,
+      url:
+        baseurl +
+        "&cred=" +
+        HASS_ATTRIBUTES[hass][1] +
+        "&commun_int=" +
+        CI_ATTRIBUTES["CI-H"][1],
+    });
   }
   for (const ci in CI_ATTRIBUTES) {
     const offeredCI = getMatchingAttributes(
@@ -142,15 +142,15 @@ export function parseGenericCourses(subjectsInfo: Subject[]): Subject[] {
       undefined,
       ci,
     );
-    genericCourses.push(
-      Object.assign({}, baseGeneric, offeredCI, {
-        communication_requirement: ci,
-        title: "Generic " + ci,
-        hass_attribute: "HASS",
-        subject_id: ci,
-        url: baseurl + "&cred=*&commun_int=" + CI_ATTRIBUTES[ci][1],
-      }),
-    );
+    genericCourses.push({
+      ...baseGeneric,
+      ...offeredCI,
+      communication_requirement: ci,
+      title: "Generic " + ci,
+      hass_attribute: "HASS",
+      subject_id: ci,
+      url: baseurl + "&cred=*&commun_int=" + CI_ATTRIBUTES[ci][1],
+    });
   }
   return genericCourses;
 }

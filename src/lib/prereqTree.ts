@@ -82,9 +82,8 @@ export function firstAppearance(
   selectedSubjects: SelectedSubject[][],
   subjectID: string,
 ): number {
-  const subjectInSemesters = selectedSubjects.map(
-    (semesterSubjects) =>
-      semesterSubjects.map((subj) => subj.subject_id).indexOf(subjectID) >= 0,
+  const subjectInSemesters = selectedSubjects.map((semesterSubjects) =>
+    semesterSubjects.map((subj) => subj.subject_id).includes(subjectID),
   );
   return subjectInSemesters.indexOf(true);
 }
@@ -115,13 +114,13 @@ export function parseRequirements(
     };
     const parseLeaf = (token: string): ParsedLeaf => {
       let subRequirement: ParsedLeaf;
-      if (token.indexOf("'") >= 0) {
+      if (token.includes("'")) {
         subRequirement = {
           subject_id: token.replace(/'/g, ""),
           title: "",
         };
       } else {
-        subRequirement = Object.assign({}, leafInfo(catalog, token));
+        subRequirement = { ...leafInfo(catalog, token) };
       }
       // Quirk: -1 (not on the road) yields slice(0, -1), all buckets but
       // the last.

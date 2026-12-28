@@ -672,6 +672,7 @@ function onNodePointerDown(event: PointerEvent, node: NodeView) {
   const start = clientToGraph(event.clientX, event.clientY);
   const offset = { x: start.x - node.x, y: start.y - node.y };
   let moved = false;
+  const listeners = new AbortController();
   // Pointermove can outpace the display; each drag step rebuilds the
   // layout, so steps coalesce to one per frame.
   let pending: { x: number; y: number } | undefined;
@@ -699,13 +700,13 @@ function onNodePointerDown(event: PointerEvent, node: NodeView) {
   };
   const up = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
+    listeners.abort();
     cancelAnimationFrame(frame);
     flush();
   };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
+  const { signal } = listeners;
+  window.addEventListener("pointermove", move, { signal });
+  window.addEventListener("pointerup", up, { signal });
 }
 
 /* Lifecycle */

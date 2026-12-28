@@ -270,3 +270,10 @@ describe("RegexFilter", () => {
     expect(regex.test("6.006")).toBe(true);
   });
 });
+
+it("setupVariants leaves the caller's priority order alone", () => {
+  const r = new RegexFilter("", "", "a", undefined, []);
+  const order = ["asLiteral", "atStart"];
+  r.setupVariants({}, { atStart: true, asLiteral: true }, order);
+  expect(order).toEqual(["asLiteral", "atStart"]);
+});

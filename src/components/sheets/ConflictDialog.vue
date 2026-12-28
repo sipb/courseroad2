@@ -171,7 +171,7 @@ function renumberDuplicates(arr: string[]): string[] {
   });
 }
 function diff(a1: string[], a2: string[]): string[] {
-  return a1.filter((i) => a2.indexOf(i) === -1);
+  return a1.filter((i) => !a2.includes(i));
 }
 
 function isChanged(subjectIndex: number, side: string): boolean {
@@ -185,9 +185,9 @@ function isChanged(subjectIndex: number, side: string): boolean {
     localFlatSubjects.value.map((s) => s.subject_id + " " + s.semester),
   );
   if (side === "remote") {
-    return diff(remote, local).indexOf(remote[subjectIndex]) >= 0;
+    return diff(remote, local).includes(remote[subjectIndex]);
   }
-  return diff(local, remote).indexOf(local[subjectIndex]) >= 0;
+  return diff(local, remote).includes(local[subjectIndex]);
 }
 </script>
 

@@ -108,6 +108,9 @@ export function dragNewSubject(event: PointerEvent, subject: Subject): void {
   pointerDown(event, { subject, isNew: true });
 }
 
+/** Removes the window listeners of the press or drag in progress. */
+let dragListeners: AbortController | null = null;
+
 export function pointerDown(event: PointerEvent, source: DragSource): void {
   if (event.button !== 0 || event.pointerType === "touch") {
     return;
@@ -122,9 +125,11 @@ export function pointerDown(event: PointerEvent, source: DragSource): void {
   pressedElement =
     event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   dragState.pending = source;
-  window.addEventListener("pointermove", onPointerMove);
-  window.addEventListener("pointerup", onPointerUp);
-  window.addEventListener("keydown", onKeyDown);
+  dragListeners = new AbortController();
+  const { signal } = dragListeners;
+  window.addEventListener("pointermove", onPointerMove, { signal });
+  window.addEventListener("pointerup", onPointerUp, { signal });
+  window.addEventListener("keydown", onKeyDown, { signal });
 }
 
 function beginDrag(event: PointerEvent): void {
@@ -262,7 +267,7 @@ function onKeyDown(event: KeyboardEvent): void {
 /** Backstop, so a drop that draws no click at all leaves nothing armed. */
 const CLICK_SWALLOW_MS = 300;
 
-let swallowClick: ((event: MouseEvent) => void) | null = null;
+let swallowListener: AbortController | null = null;
 let swallowTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
@@ -275,7 +280,7 @@ let swallowTimer: ReturnType<typeof setTimeout> | null = null;
 function armClickSwallow(): void {
   disarmClickSwallow();
   const pressed = pressedElement;
-  swallowClick = (event: MouseEvent) => {
+  const swallowClick = (event: MouseEvent) => {
     if (
       pressed !== null &&
       event.target instanceof Node &&
@@ -286,15 +291,17 @@ function armClickSwallow(): void {
     }
     disarmClickSwallow();
   };
-  window.addEventListener("click", swallowClick, { capture: true });
+  swallowListener = new AbortController();
+  window.addEventListener("click", swallowClick, {
+    capture: true,
+    signal: swallowListener.signal,
+  });
   swallowTimer = setTimeout(disarmClickSwallow, CLICK_SWALLOW_MS);
 }
 
 function disarmClickSwallow(): void {
-  if (swallowClick !== null) {
-    window.removeEventListener("click", swallowClick, { capture: true });
-    swallowClick = null;
-  }
+  swallowListener?.abort();
+  swallowListener = null;
   if (swallowTimer !== null) {
     clearTimeout(swallowTimer);
     swallowTimer = null;
@@ -325,7 +332,6 @@ function endDrag(swallowNextClick: boolean): void {
   }
   document.body.style.cursor = "";
   document.body.style.userSelect = "";
-  window.removeEventListener("pointermove", onPointerMove);
-  window.removeEventListener("pointerup", onPointerUp);
-  window.removeEventListener("keydown", onKeyDown);
+  dragListeners?.abort();
+  dragListeners = null;
 }

@@ -304,7 +304,7 @@ function removeToken(key: string) {
 
 const currentWord = computed(() => {
   const parts = query.value.split(/\s+/);
-  return parts[parts.length - 1] ?? "";
+  return parts.at(-1) ?? "";
 });
 
 const tokenSuggestions = computed(() => {
