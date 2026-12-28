@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { routes, handleHotUpdate } from "vue-router/auto-routes";
+import { captureLoginCode } from "./lib/loginCode";
+
+captureLoginCode();
 
 export const router = createRouter({
   // BASE_URL comes from vite's --base flag (build-dev passes /dev), so

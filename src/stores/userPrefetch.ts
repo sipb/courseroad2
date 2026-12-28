@@ -2,6 +2,7 @@
  *  Each is taken once; leftovers are dropped so none outlives boot sync. */
 
 import { APP_VERSION, STORAGE_KEYS, readValue } from "../lib/appStorage";
+import { hasLoginCode } from "../lib/loginCode";
 import type { AccessInfo } from "../lib/types";
 import { fireroad, setFireroadToken } from "./fireroadClient";
 
@@ -51,11 +52,8 @@ function storedLogin(): AccessInfo | undefined {
  *  road (local ids carry a "$"). */
 export function prefetchUserData(roadID?: string): void {
   const accessInfo = storedLogin();
-  // A ?code= return replaces the stored token.
-  if (
-    accessInfo === undefined ||
-    new URLSearchParams(window.location.search).has("code")
-  ) {
+  // A login return replaces the stored token.
+  if (accessInfo === undefined || hasLoginCode()) {
     return;
   }
   setFireroadToken(accessInfo.access_token);

@@ -27,6 +27,7 @@ import {
   STORAGE_KEYS,
   migrateValue,
 } from "../../../src/lib/appStorage";
+import { captureLoginCode, takeLoginCode } from "../../../src/lib/loginCode";
 import { useAuthStore } from "../../../src/stores/auth";
 import { useCourseDataStore } from "../../../src/stores/courseData";
 import {
@@ -109,8 +110,10 @@ describe("prefetchUserData: when it starts", () => {
 
   it("does nothing on a ?code= return, which replaces the token", () => {
     window.history.replaceState({}, "", "/?code=abc");
+    captureLoginCode();
 
     prefetchUserData("100");
+    takeLoginCode();
 
     expect(mocks.verify).not.toHaveBeenCalled();
   });

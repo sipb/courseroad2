@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   setSemester: vi.fn(),
   getRoads: vi.fn(),
   setFireroadToken: vi.fn(),
-  replace: vi.fn(),
 }));
 
 vi.mock("../../../src/stores/fireroadClient", () => ({
@@ -21,14 +20,9 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
   },
 }));
 
-// attemptLogin calls useRouter() inside the action.
-vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>();
-  return { ...actual, useRouter: () => ({ replace: mocks.replace }) };
-});
-
 import { toast } from "../../../src/design/toast";
 import { STORAGE_KEYS, readValue } from "../../../src/lib/appStorage";
+import { captureLoginCode } from "../../../src/lib/loginCode";
 import { persistedCurrentSemester } from "../../../src/lib/persistedStore";
 import { useAuthStore } from "../../../src/stores/auth";
 import { useCourseDataStore } from "../../../src/stores/courseData";
@@ -47,15 +41,15 @@ describe("auth.attemptLogin (OAuth callback)", () => {
     });
     mocks.getRoads.mockReset();
     mocks.setFireroadToken.mockReset();
-    mocks.replace.mockReset();
     while (toast.state.toasts.length > 0) {
       toast.dismiss(toast.state.toasts[0].id);
     }
     window.history.replaceState({}, "", "/");
   });
 
-  it("redeems ?code= and strips it from the route, keeping other query keys", async () => {
-    window.history.replaceState({}, "", "/?code=abc123&demo=1");
+  it("redeems the captured ?code= and stores the token", async () => {
+    window.history.replaceState({}, "", "/?code=abc123");
+    captureLoginCode();
     mocks.fetchToken.mockResolvedValue({
       data: { success: true, access_info: { access_token: "tok" } },
     });
@@ -73,10 +67,6 @@ describe("auth.attemptLogin (OAuth callback)", () => {
     auth.attemptLogin();
 
     expect(mocks.fetchToken).toHaveBeenCalledWith("abc123");
-    expect(mocks.replace).toHaveBeenCalledOnce();
-    const target = mocks.replace.mock.calls[0][0];
-    expect(target.name).toBe("/(app)/road/[[road]]");
-    expect(target.query).toEqual({ demo: "1" });
 
     await vi.waitFor(() => expect(auth.loggedIn).toBe(true));
     expect(mocks.setFireroadToken).toHaveBeenCalledWith("tok");
@@ -88,6 +78,7 @@ describe("auth.attemptLogin (OAuth callback)", () => {
 
   it("does not persist the token when storage consent was declined", async () => {
     window.history.replaceState({}, "", "/?code=abc123");
+    captureLoginCode();
     mocks.fetchToken.mockResolvedValue({
       data: { success: true, access_info: { access_token: "tok" } },
     });
@@ -109,6 +100,7 @@ describe("auth.attemptLogin (OAuth callback)", () => {
 
   it("keeps a login made with the consent banner unanswered", async () => {
     window.history.replaceState({}, "", "/?code=abc123");
+    captureLoginCode();
     mocks.fetchToken.mockResolvedValue({
       data: { success: true, access_info: { access_token: "tok" } },
     });
@@ -137,6 +129,7 @@ describe("auth.attemptLogin (OAuth callback)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       window.history.replaceState({}, "", "/?code=abc123");
+      captureLoginCode();
       mocks.fetchToken.mockResolvedValue({
         data: { success: true, access_info: { access_token: "tok" } },
       });
@@ -167,6 +160,7 @@ describe("auth.attemptLogin (OAuth callback)", () => {
 
   it("reports a failed redemption instead of failing silently", async () => {
     window.history.replaceState({}, "", "/?code=bad");
+    captureLoginCode();
     mocks.fetchToken.mockRejectedValue(new Error("Network Error"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     const auth = useAuthStore();
@@ -188,7 +182,6 @@ describe("auth.attemptLogin (OAuth callback)", () => {
     auth.attemptLogin();
 
     expect(mocks.fetchToken).not.toHaveBeenCalled();
-    expect(mocks.replace).not.toHaveBeenCalled();
     expect(auth.loggedIn).toBe(false);
   });
 

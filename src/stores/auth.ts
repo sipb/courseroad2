@@ -6,7 +6,6 @@
  */
 
 import { defineStore } from "pinia";
-import { useRouter } from "vue-router";
 import type { AccessInfo, ConflictInfo, Road, SaveWarning } from "../lib/types";
 import { toast } from "../design/toast";
 import { formatFireroadDate } from "../lib/dates";
@@ -36,6 +35,7 @@ import {
   renumberName,
   sanitizeRoad,
 } from "../lib/roads";
+import { takeLoginCode } from "../lib/loginCode";
 import { persistCurrentSemester, sanitizeRoadMap } from "../lib/persistedStore";
 import type { RoadToSend } from "../lib/fireroad";
 import { NoAuthError } from "../lib/fireroad";
@@ -454,15 +454,8 @@ export const useAuthStore = defineStore("auth", {
     },
 
     attemptLogin() {
-      const queryObject = new URLSearchParams(window.location.search);
-      const code = queryObject.get("code");
-      if (code !== null) {
-        queryObject.delete("code");
-        void useRouter().replace({
-          name: "/(app)/road/[[road]]",
-          params: { road: useCourseDataStore().activeRoad },
-          query: Object.fromEntries(queryObject),
-        });
+      const code = takeLoginCode();
+      if (code !== undefined) {
         this.getAuthorizationToken(code).catch((err: unknown) => {
           console.error("Login failed:", err);
           toast.danger("Couldn't log you in. Try again.");

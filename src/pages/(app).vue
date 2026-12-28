@@ -121,7 +121,7 @@ import {
 } from "../stores/roadOps";
 
 // The redirect lives here because an index.vue at "/" would tie with this
-// route and lose. Keep the query: FireRoad's OAuth callback carries ?code=.
+// route and lose.
 definePage({
   redirect: (to) => ({
     name: "/(app)/road/[[road]]",
