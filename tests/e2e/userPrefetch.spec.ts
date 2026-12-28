@@ -180,16 +180,14 @@ test("an unknown path, redirected to the road page, is prefetched too", async ({
   expect(errors).toEqual([]);
 });
 
-test("the styleguide starts no user reads", async ({ context, page }) => {
+test("the styleguide is not in the production build", async ({
+  context,
+  page,
+}) => {
   await mockFireroad(context);
   await seedReturningVisitor(context);
-  await seedLogin(context);
-  const timeline = await mockLoggedIn(context, page);
 
   await page.goto("/styleguide");
-  await page.locator(".styleguide").waitFor();
-
-  for (const path of READS) {
-    expect(timeline.sent.has(path), path).toBe(false);
-  }
+  await expect(page).toHaveURL(/\/road/);
+  await expect(page.locator(".styleguide")).toHaveCount(0);
 });

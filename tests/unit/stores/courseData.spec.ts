@@ -326,3 +326,29 @@ describe("a restored snapshot then the live catalog", () => {
     );
   });
 });
+
+describe("a class opened before the catalog loads", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+  const catalog = [{ subject_id: "8.01", title: "Physics I" }] as never;
+
+  it("stays open once the catalog has it", () => {
+    const store = useCourseDataStore();
+    store.pushClassStack("8.01");
+    expect(store.classInfoStack).toEqual(["8.01"]);
+    store.applyCatalog(catalog);
+    expect(store.classInfoStack).toEqual(["8.01"]);
+  });
+
+  it("closes when the catalog does not have it", () => {
+    const store = useCourseDataStore();
+    store.pushClassStack("8.01");
+    store.pushClassStack("NOPE.1");
+    store.applyCatalog(catalog);
+    expect(store.classInfoStack).toEqual(["8.01"]);
+    expect(store.activeClassIndex).toBe(0);
+    store.pushClassStack("NOPE.1");
+    expect(store.classInfoStack).toEqual(["8.01"]);
+  });
+});

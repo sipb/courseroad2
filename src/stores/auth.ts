@@ -41,7 +41,6 @@ import type { RoadToSend } from "../lib/fireroad";
 import { NoAuthError } from "../lib/fireroad";
 import { fireroad, setFireroadToken } from "./fireroadClient";
 import { clearExplorationSnapshot } from "../lib/connections/persist";
-import { cookies } from "../lib/cookies";
 import { clearPersistedQueryCache } from "../queries/catalog";
 import { useAuditStore } from "./audit";
 import { useCourseDataStore } from "./courseData";
@@ -214,11 +213,8 @@ export const useAuthStore = defineStore("auth", {
       clearAppStorage({ alsoWipeUnsyncedRoads: true });
       clearExplorationSnapshot();
       void clearPersistedQueryCache();
-      // The app no longer stores state in cookies, but a browser carrying
-      // some from an older version should not keep them.
-      for (const key of cookies.keys()) {
-        cookies.remove(key);
-      }
+      // Cookies stay: they are the old app's, which clears localStorage
+      // when its versionNumber cookie is missing.
       writeValue(STORAGE_KEYS.consent, "optout");
     },
 

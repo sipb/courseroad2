@@ -1,6 +1,33 @@
 <template>
+  <!-- Opened before the catalog arrived. -->
   <div
-    v-if="subject"
+    v-if="!subject && trail.length"
+    class="class-detail"
+    data-cy="classInfoPending"
+  >
+    <div class="detail-trail">
+      <span class="trail-pending-id">{{ trail[activeIndex] }}</span>
+      <BaseButton
+        variant="ghost"
+        size="xs"
+        icon-only
+        class="trail-close"
+        aria-label="Close panel"
+        @click="store.clearClassInfoStack()"
+      >
+        <BaseIcon name="close" :size="13" />
+      </BaseButton>
+    </div>
+    <div v-if="catalogFailed" class="detail-pending" role="alert">
+      <p>The subject catalog didn't load, so there are no details to show.</p>
+      <BaseButton size="sm" @click="refetchCatalog()">Try again</BaseButton>
+    </div>
+    <div v-else class="detail-pending" role="status">
+      <p>Loading details for {{ trail[activeIndex] }}...</p>
+    </div>
+  </div>
+  <div
+    v-else-if="subject"
     id="classInfoCard"
     class="class-detail"
     data-cy="classInfoCard"
@@ -471,6 +498,7 @@ import type { Subject } from "../../lib/types";
 import { getSubject } from "../../lib/types";
 import { genericTokens } from "../../lib/commandTokens";
 import { subjectAttributes } from "../../lib/attributes";
+import { useCatalogState } from "../../queries/catalog";
 import { useCourseDataStore } from "../../stores/courseData";
 import { requestPalette } from "../../stores/palette";
 import { useFavoritesStore } from "../../stores/favorites";
@@ -502,6 +530,7 @@ const unlockLimit = ref(24);
 /* The viewed classes form one navigation trail; the active crumb is shown. */
 const trail = computed(() => store.classInfoStack);
 const activeIndex = computed(() => store.activeClassIndex);
+const { failed: catalogFailed, refetch: refetchCatalog } = useCatalogState();
 
 const subject = computed<Subject | undefined>(() => {
   const currentID = store.classInfoStack[store.activeClassIndex];
@@ -928,7 +957,10 @@ onMounted(takeStrandedFocus);
 // Keyed on the shown id, not the subject object, so a catalog refetch
 // that swaps the object leaves focus alone.
 watch(
-  () => store.classInfoStack[store.activeClassIndex],
+  () => [
+    store.classInfoStack[store.activeClassIndex],
+    subject.value === undefined,
+  ],
   () => void nextTick(takeStrandedFocus),
 );
 </script>
@@ -990,6 +1022,23 @@ watch(
 .trail-crumb.current:hover {
   background: transparent;
   color: var(--base-ink);
+}
+
+.trail-pending-id {
+  font: var(--text-id-small);
+  color: var(--base-ink);
+}
+.detail-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font: var(--text-body);
+  color: var(--base-ink-2);
+}
+.detail-pending p {
+  margin: 0;
 }
 
 .trail-close {

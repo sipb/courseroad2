@@ -46,7 +46,8 @@ Set in `.env.development`, `.env.staging`, `.env.production`, and
 
 - `/road/:road?`: the planner, optionally deep-linked to a road id
 - `/explore`: the Connections graph
-- `/styleguide`: design tokens and components in both themes
+- `/styleguide`: design tokens and components in both themes (not in
+  production builds)
 - `/road?demo=1`: seeds a demo plan (dev builds only)
 
 ## Deploy

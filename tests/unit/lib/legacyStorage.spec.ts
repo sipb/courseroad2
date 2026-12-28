@@ -99,17 +99,15 @@ describe("migrateLegacyCookies", () => {
     expect(cookies.isKey("versionNumber")).toBe(true);
   });
 
-  it("runs once: a cookie planted afterwards is never imported", () => {
+  it("moves flags once: one planted afterwards is never read", () => {
     migrateLegacyCookies();
     expect(readValue(STORAGE_KEYS.migrated)).toBe(true);
 
-    // A domain-scoped cookie from another *.mit.edu host cannot be deleted
-    // from this origin, so the guarantee is that it is never read again.
-    cookies.set("newRoads", { evil: road });
+    cookies.set("hasOnboarded", "true");
     cookies.set("hasLoggedIn", "true");
     migrateLegacyCookies();
 
-    expect(readValue(STORAGE_KEYS.newRoads)).toBeUndefined();
+    expect(readValue(STORAGE_KEYS.hasOnboarded)).toBeUndefined();
     expect(readValue(STORAGE_KEYS.hasLoggedIn)).toBeUndefined();
   });
 
@@ -119,6 +117,92 @@ describe("migrateLegacyCookies", () => {
     expect(() => migrateLegacyCookies()).not.toThrow();
 
     expect(readValue(STORAGE_KEYS.newRoads)).toBeUndefined();
+  });
+});
+
+describe("roads the old app saves after the first visit here", () => {
+  type Roads = Record<string, typeof road>;
+  const roads = () => readValue<Roads>(STORAGE_KEYS.newRoads) ?? {};
+  const names = () => Object.values(roads()).map((r) => r.name);
+  const named = (name: string, subject = "8.01") => ({
+    ...road,
+    name,
+    contents: {
+      ...road.contents,
+      selectedSubjects: [
+        { ...road.contents.selectedSubjects[0], subject_id: subject },
+      ],
+    },
+  });
+  const save = (map: Roads) =>
+    localStorage.setItem(
+      STORAGE_KEYS.newRoads,
+      JSON.stringify({ v: map, e: 0 }),
+    );
+  const boot = (cookie: Roads) => {
+    cookies.set("newRoads", cookie);
+    migrateLegacyCookies();
+  };
+
+  it("imports them although the migration already ran", () => {
+    migrateLegacyCookies();
+    boot({ $0$: named("Later") });
+    expect(names()).toEqual(["Later"]);
+  });
+
+  it("adds beside a road made here, never over it", () => {
+    migrateLegacyCookies();
+    save({ $0$: named("Made here", "18.01") });
+    boot({ $0$: named("Later") });
+    expect(roads().$0$.name).toBe("Made here");
+    expect(names()).toEqual(["Made here", "Later"]);
+  });
+
+  it("does not bring back a road deleted here", () => {
+    boot({ $0$: named("Deleted") });
+    save({});
+    migrateLegacyCookies();
+    expect(names()).toEqual([]);
+  });
+
+  it("updates an untouched import in place, renamed or not", () => {
+    save({ $0$: named("Plan", "18.01") });
+    boot({ $0$: named("Plan", "8.01") });
+    expect(names()).toEqual(["Plan", "Plan (2)"]);
+    boot({ $0$: named("Plan", "8.02") });
+    expect(names()).toEqual(["Plan", "Plan (2)"]);
+    expect(JSON.stringify(roads().$1$)).toContain("8.02");
+    expect(JSON.stringify(roads().$0$)).toContain("18.01");
+  });
+
+  it("keeps both when the road was edited in each app", () => {
+    boot({ $0$: named("Plan", "8.01") });
+    save({ $0$: named("Plan", "18.01") });
+    boot({ $0$: named("Plan", "8.02") });
+    expect(names()).toEqual(["Plan", "Plan (2)"]);
+    expect(JSON.stringify(roads().$0$)).toContain("18.01");
+  });
+
+  it("does not duplicate a road imported before the record existed", () => {
+    boot({ $0$: named("Plan") });
+    localStorage.removeItem(STORAGE_KEYS.importedRoads);
+    migrateLegacyCookies();
+    expect(names()).toEqual(["Plan"]);
+  });
+
+  it("imports nothing after an opt-out", () => {
+    localStorage.setItem(
+      STORAGE_KEYS.consent,
+      JSON.stringify({ v: "optout", e: 0 }),
+    );
+    boot({ $0$: named("Later") });
+    expect(localStorage.getItem(STORAGE_KEYS.newRoads)).toBeNull();
+  });
+
+  it("leaves unreadable saved roads alone", () => {
+    localStorage.setItem(STORAGE_KEYS.newRoads, "{broken");
+    boot({ $0$: named("Later") });
+    expect(localStorage.getItem(STORAGE_KEYS.newRoads)).toBe("{broken");
   });
 });
 

@@ -672,7 +672,13 @@ export const useCourseDataStore = defineStore("courseData", {
     },
 
     pushClassStack(id: string) {
-      if (!(id in this.subjectsIndex) && !(id in this.genericIndex)) {
+      // Before the catalog loads any id may be real; the detail shows a
+      // loading state and applyCatalog drops the unknown ones.
+      if (
+        this.subjectsLoaded &&
+        !(id in this.subjectsIndex) &&
+        !(id in this.genericIndex)
+      ) {
         return;
       }
       // navigating to the class you're already on is a no-op
@@ -691,6 +697,21 @@ export const useCourseDataStore = defineStore("courseData", {
         this.classInfoStack.splice(0, overflow);
         this.activeClassIndex = Math.max(0, this.activeClassIndex - overflow);
       }
+    },
+
+    /** Drop trail entries the catalog doesn't have, keeping the open one. */
+    dropUnknownClasses() {
+      const open = this.classInfoStack[this.activeClassIndex];
+      const known = this.classInfoStack.filter(
+        (id) => id in this.subjectsIndex || id in this.genericIndex,
+      );
+      if (known.length === this.classInfoStack.length) {
+        return;
+      }
+      this.classInfoStack = known;
+      const index = known.indexOf(open);
+      this.activeClassIndex =
+        index >= 0 ? index : Math.max(0, known.length - 1);
     },
 
     removeClass({
@@ -993,6 +1014,7 @@ export const useCourseDataStore = defineStore("courseData", {
       this.parseGenericCourses();
       this.parseGenericIndex();
       this.parseSubjectsIndex();
+      this.dropUnknownClasses();
       for (const roadID of this.roadsToMigrate) {
         this.migrateOldSubjects(roadID);
       }

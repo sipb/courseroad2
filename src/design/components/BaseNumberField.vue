@@ -131,4 +131,11 @@ const {
 .base-number-field.compact .base-number-field-btn {
   width: 20px;
 }
+/* Under 16px, iOS Safari zooms the page when the field takes focus. */
+@media (pointer: coarse) {
+  .base-number-field-input,
+  .base-number-field.compact .base-number-field-input {
+    font-size: max(1rem, 16px);
+  }
+}
 </style>

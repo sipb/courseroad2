@@ -625,6 +625,25 @@ const saveState = computed<SaveState>(() => {
   }
 }
 
+/* Touch tier at tablet widths: a 44px tap area around the small brand and
+   mode links, which keep their size. */
+@media (pointer: coarse) and (min-width: 860px) {
+  .header-brand,
+  .mode-btn {
+    position: relative;
+  }
+  .header-brand::before,
+  .mode-btn::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* On the narrowest phones the road name has no room; the brand mark is
    icon-only already, so it is the cheapest thing to drop. */
 @media (max-width: 380px) {

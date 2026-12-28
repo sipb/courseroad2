@@ -58,7 +58,7 @@ test("a first-year picks their row and gets the GIR starting plan", async ({
 }) => {
   await mockFireroad(context);
   await page.goto("/");
-  await page.getByRole("button", { name: "I'm a freshman" }).click();
+  await page.getByRole("button", { name: "That's me, freshman" }).click();
 
   await expect(cy(page, "yearPrompt")).toHaveCount(0);
   await expect(cy(page, "semester_title")).toContainText("Freshman");
@@ -74,7 +74,7 @@ test("a junior picks their row: the year is set, the road stays empty", async ({
 }) => {
   await mockFireroad(context);
   await page.goto("/");
-  await page.getByRole("button", { name: "I'm a junior" }).click();
+  await page.getByRole("button", { name: "That's me, junior" }).click();
 
   await expect(cy(page, "semester_title")).toContainText("Junior");
   await expect(page.locator(".card-id")).toHaveCount(0);

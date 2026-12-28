@@ -44,6 +44,8 @@ describe("CompareRoads", () => {
     await wrapper.vm.$nextTick();
 
     expect(errors).toEqual([]);
+    expect(document.body.textContent).toContain("1 program");
+    expect(document.body.textContent).not.toContain("1 programs");
     expect(document.body.textContent).toContain("Only in Road A");
     expect(document.body.textContent).toContain(`Only in ${other.name}`);
   });

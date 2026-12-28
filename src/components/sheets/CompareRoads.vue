@@ -39,13 +39,19 @@
             <span class="sr-only">{{ roads[roadA].name }}:</span>
             <span class="summary-units">{{ unitsA }}</span>
             <span class="summary-label">units</span>
-            <span class="summary-label">{{ programsA }} programs</span>
+            <span class="summary-label"
+              >{{ programsA }}
+              {{ programsA === 1 ? "program" : "programs" }}</span
+            >
           </div>
           <div class="summary-col">
             <span class="sr-only">{{ roads[roadB].name }}:</span>
             <span class="summary-units">{{ unitsB }}</span>
             <span class="summary-label">units</span>
-            <span class="summary-label">{{ programsB }} programs</span>
+            <span class="summary-label"
+              >{{ programsB }}
+              {{ programsB === 1 ? "program" : "programs" }}</span
+            >
           </div>
         </div>
 

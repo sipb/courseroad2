@@ -72,7 +72,10 @@ export default defineConfig(({ mode }) => ({
       // imports them, so vue-router's route scanner picks them up as
       // that route's data loader without a page hand-writing the export.
       experimental: { autoExportsDataLoaders: "src/loaders/**/*" },
-      dts: "src/route-map.d.ts",
+      // The styleguide is a developer page. The committed route map keeps
+      // it, so a production build must not rewrite that file.
+      exclude: mode === "production" ? ["src/pages/styleguide.vue"] : [],
+      dts: mode === "production" ? false : "src/route-map.d.ts",
       // Only read by the experimental resolver, which this app doesn't
       // use; set so vue-router stops warning that the default will flip.
       caseSensitive: false,

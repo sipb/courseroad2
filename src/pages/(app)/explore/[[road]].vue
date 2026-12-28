@@ -321,6 +321,12 @@ function onAdd(id: string) {
   font: var(--text-body);
   color: var(--base-ink);
 }
+/* Under 16px, iOS Safari zooms the page when the field takes focus. */
+@media (pointer: coarse) {
+  .seed-input {
+    font-size: max(1rem, 16px);
+  }
+}
 .seed-results {
   display: flex;
   flex-direction: column;

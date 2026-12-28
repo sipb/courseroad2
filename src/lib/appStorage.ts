@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   favorites: "favoriteSubjects",
   /** Set once the legacy cookie migration has run; see legacyStorage.ts. */
   migrated: "storageMigrated",
+  /** Which old-app cookie roads were imported, by hash; see legacyStorage.ts. */
+  importedRoads: "importedCookieRoads",
   /** Whether this browser used the old CourseRoad; see recordOldAppUse. */
   usedOldApp: "usedOldApp",
 } as const;
@@ -50,6 +52,7 @@ export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
  *  migration marker would re-read a domain cookie this origin can't delete. */
 const DURABLE_KEYS: ReadonlySet<StorageKey> = new Set([
   STORAGE_KEYS.migrated,
+  STORAGE_KEYS.importedRoads,
   STORAGE_KEYS.consent,
   STORAGE_KEYS.usedOldApp,
   STORAGE_KEYS.seenSettingsNotice,

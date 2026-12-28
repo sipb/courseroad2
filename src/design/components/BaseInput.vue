@@ -107,4 +107,10 @@ function onShellMousedown(event: MouseEvent) {
   min-width: 0;
   height: 100%;
 }
+/* Under 16px, iOS Safari zooms the page when the field takes focus. */
+@media (pointer: coarse) {
+  .base-input-field {
+    font-size: max(1rem, 16px);
+  }
+}
 </style>

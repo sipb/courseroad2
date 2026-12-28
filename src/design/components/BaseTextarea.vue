@@ -78,4 +78,11 @@ defineExpose({
 .base-textarea.monospace .base-textarea-field {
   font: var(--text-code);
 }
+/* Under 16px, iOS Safari zooms the page when the field takes focus. */
+@media (pointer: coarse) {
+  .base-textarea .base-textarea-field,
+  .base-textarea.monospace .base-textarea-field {
+    font-size: max(1rem, 16px);
+  }
+}
 </style>

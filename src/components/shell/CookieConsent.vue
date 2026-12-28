@@ -6,29 +6,62 @@
       role="region"
       aria-label="Cookies"
     >
-      <p class="consent-text">
-        CourseRoad uses cookies and local storage to save your roads and keep
-        you logged in. If you opt out, changes are lost when this tab closes.
-      </p>
-      <div class="consent-actions">
-        <BaseButton
-          variant="primary"
-          size="sm"
-          data-cy="acceptCookies"
-          @click="accept"
-        >
-          OK
-        </BaseButton>
-        <BaseButton variant="ghost" size="sm" @click="optOut"
-          >Opt out</BaseButton
-        >
-      </div>
+      <template v-if="confirming">
+        <p id="consentConfirm" class="consent-text">
+          Opting out deletes the
+          {{ savedRoads === 1 ? "road" : `${savedRoads} roads` }} saved in this
+          browser. You can keep working until you close this tab.
+        </p>
+        <div class="consent-actions">
+          <BaseButton
+            ref="cancelEl"
+            variant="primary"
+            size="sm"
+            aria-describedby="consentConfirm"
+            @click="cancelOptOut"
+          >
+            Go back
+          </BaseButton>
+          <BaseButton
+            variant="danger"
+            size="sm"
+            data-cy="confirmOptOut"
+            @click="decline"
+          >
+            {{ savedRoads === 1 ? "Delete road" : "Delete roads" }} and opt out
+          </BaseButton>
+        </div>
+      </template>
+      <template v-else>
+        <p class="consent-text">
+          CourseRoad uses cookies and local storage to save your roads and keep
+          you logged in. If you opt out, changes are lost when this tab closes.
+        </p>
+        <div class="consent-actions">
+          <BaseButton
+            variant="primary"
+            size="sm"
+            data-cy="acceptCookies"
+            @click="accept"
+          >
+            OK
+          </BaseButton>
+          <BaseButton
+            ref="optOutEl"
+            variant="ghost"
+            size="sm"
+            data-cy="optOutCookies"
+            @click="optOut"
+            >Opt out</BaseButton
+          >
+        </div>
+      </template>
     </div>
   </Transition>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import BaseButton from "../../design/components/BaseButton.vue";
 import { STORAGE_KEYS, readValue } from "../../lib/appStorage";
 import { useAuthStore } from "../../stores/auth";
@@ -59,7 +92,31 @@ function accept() {
   auth.grantStorageConsent();
 }
 
+/** Roads kept only in this browser, counted when Opt out is clicked. */
+const savedRoads = ref(0);
+const confirming = ref(false);
+const cancelEl = useTemplateRef<{ $el: HTMLElement }>("cancelEl");
+const optOutEl = useTemplateRef<{ $el: HTMLElement }>("optOutEl");
+
 function optOut() {
+  savedRoads.value = Object.keys(
+    readValue<Record<string, unknown>>(STORAGE_KEYS.newRoads) ?? {},
+  ).length;
+  if (savedRoads.value === 0) {
+    decline();
+    return;
+  }
+  confirming.value = true;
+  // The clicked button is gone; focus goes to the safe choice.
+  void nextTick(() => cancelEl.value?.$el.focus());
+}
+
+function cancelOptOut() {
+  confirming.value = false;
+  void nextTick(() => optOutEl.value?.$el.focus());
+}
+
+function decline() {
   dismissed.value = true;
   auth.declineStorage();
 }

@@ -313,11 +313,9 @@ function toggleYear(year: number) {
   announce(`${label} ${fold ? "collapsed" : "expanded"}`);
 }
 
-/** The pick button's name on its own, e.g. "I'm a junior". */
+/** Starts with the visible words, so voice control can find the button. */
 function yearPickLabel(year: number): string {
-  return year === 4
-    ? "I'm in my fifth year"
-    : `I'm a ${YEAR_OPTIONS[year].label.toLowerCase()}`;
+  return `That's me, ${YEAR_OPTIONS[year].label.toLowerCase()}`;
 }
 
 function changeYear(year: number) {

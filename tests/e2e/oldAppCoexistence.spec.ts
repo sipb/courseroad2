@@ -106,3 +106,38 @@ test("a new visitor starts on the year grid", async ({ context, page }) => {
   await page.locator("#canvasScroll").waitFor();
   await expect(page.locator(".road-canvas")).not.toHaveClass(/is-classic/);
 });
+
+test("a road saved in the old app after a first visit here still arrives", async ({
+  context,
+  page,
+}) => {
+  await mockFireroad(context);
+  await seedReturningVisitor(context);
+  await page.goto("/");
+  await page.locator("#canvasScroll").waitFor();
+
+  const road = {
+    downloaded: "2026-08-01T00:00:00.000Z",
+    changed: "2026-08-01T00:00:00.000Z",
+    name: "From the old app",
+    agent: "",
+    contents: {
+      coursesOfStudy: ["girs"],
+      selectedSubjects: [
+        { subject_id: "8.01", title: "Physics I", semester: 1, units: 12 },
+      ],
+      progressOverrides: {},
+    },
+  };
+  await context.addCookies([
+    {
+      name: "newRoads",
+      value: encodeURIComponent(JSON.stringify({ $0$: road })),
+      domain: "localhost",
+      path: "/",
+    },
+  ]);
+  await page.reload();
+  await expect(cy(page, "roadSwitcher")).toContainText("From the old app");
+  await expect(page.locator(".card-id", { hasText: "8.01" })).toBeVisible();
+});

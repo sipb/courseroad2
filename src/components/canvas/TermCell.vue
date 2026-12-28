@@ -13,6 +13,8 @@
         'is-current': isCurrentTerm,
         'is-move-target': moveTarget,
         'six-seven': info.totalUnits === 67,
+        // Units and hours need the catalog; without it they read as zero.
+        'load-unknown': !store.subjectsLoaded,
       },
     ]"
     :data-cy="'road_' + roadID + '__semester_' + index"
@@ -895,6 +897,10 @@ const placementAriaLabel = computed(() => {
   height: 2px;
   background: var(--base-ink-3);
   transition: width var(--motion-standard) var(--ease-out);
+}
+/* Hidden, not removed, so the header doesn't jump when they arrive. */
+.load-unknown :is(.fold-stats, .fold-load, .term-stats, .load-gauge) {
+  visibility: hidden;
 }
 .fold-load.load-warn {
   background: var(--base-warn);
