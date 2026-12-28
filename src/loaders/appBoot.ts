@@ -5,7 +5,7 @@
  */
 import { ref } from "vue";
 import { defineBasicLoader } from "vue-router/experimental";
-import { useRouter, type RouteLocationNormalizedLoaded } from "vue-router";
+import { useRouter } from "vue-router";
 import {
   STORAGE_KEYS,
   clearAppStorage,
@@ -20,6 +20,7 @@ import {
   persistedCurrentSemester,
 } from "../lib/persistedStore";
 import { DEFAULT_ROAD_ID } from "../lib/roads";
+import { routeRoad } from "../lib/routeRoad";
 import { flatten } from "../lib/types";
 import { useAuditStore } from "../stores/audit";
 import { useAuthStore } from "../stores/auth";
@@ -28,13 +29,6 @@ import { useCourseDataStore } from "../stores/courseData";
 /** The shell watches this rather than calling the loader itself, which
  * only gets a resolved `to` by being attached to a route. */
 export const shouldOpenOnboarding = ref(false);
-
-// route.params is a union across every page (only /road and /explore
-// carry a road segment), so "road" narrows it rather than reading it
-// directly.
-function routeRoad(to: RouteLocationNormalizedLoaded): string | undefined {
-  return "road" in to.params ? to.params.road : undefined;
-}
 
 let booted = false;
 

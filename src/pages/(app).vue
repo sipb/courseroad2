@@ -103,6 +103,7 @@ import { useGlobalShortcuts } from "../composables/useGlobalShortcuts";
 import { useIsMobile } from "../composables/useIsMobile";
 import { shouldOpenOnboarding, useAppBootLoader } from "../loaders/appBoot";
 import { parseRoadFile } from "../lib/roads";
+import { routeRoad } from "../lib/routeRoad";
 import { useAuditStore } from "../stores/audit";
 import { useAuthStore } from "../stores/auth";
 import { onRoadChange, useCourseDataStore } from "../stores/courseData";
@@ -247,15 +248,13 @@ watch(
 );
 
 /* URL and active road stay in step */
-const routeRoad = computed(() =>
-  "road" in route.params ? route.params.road : undefined,
-);
+const urlRoad = computed(() => routeRoad(route));
 
 /** Keeps the current mode (Plan or Explore) and the query. */
 function syncUrlToRoad() {
   const name = route.name;
   const target = store.activeRoad;
-  const current = routeRoad.value;
+  const current = urlRoad.value;
   if (
     target === "" ||
     current === target ||
@@ -274,7 +273,7 @@ function syncUrlToRoad() {
 // Back and Forward move the URL; the store follows. An id the store doesn't
 // hold yet (a logged-in road still loading) waits for the store instead.
 watch(
-  routeRoad,
+  urlRoad,
   (road) => {
     if (road === undefined) {
       syncUrlToRoad();

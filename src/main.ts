@@ -34,6 +34,7 @@ import {
 } from "./lib/legacyStorage";
 import { persistedThemeMode } from "./lib/persistedStore";
 import { trackVisibleViewport } from "./lib/platform";
+import { routeRoad } from "./lib/routeRoad";
 import { prefetchUserData } from "./stores/userPrefetch";
 
 // Move any legacy cookie state into origin-isolated storage before
@@ -97,9 +98,7 @@ if (initialRedirect !== undefined && typeof initialRedirect !== "function") {
   initialRoute = router.resolve(initialRedirect);
 }
 if (initialRoute.matched.some((record) => record.name === "/(app)")) {
-  prefetchUserData(
-    "road" in initialRoute.params ? initialRoute.params.road : undefined,
-  );
+  prefetchUserData(routeRoad(initialRoute));
 }
 
 // The catalog fetch starts once the persisted cache is restored, without
