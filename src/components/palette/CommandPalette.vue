@@ -113,7 +113,7 @@
             Subjects
             <span v-if="resultOverflow > 0" class="section-note">
               (showing {{ classResults.length }} of
-              {{ classResults.length + resultOverflow }}, keep typing)
+              {{ classResults.length + resultOverflow }})
             </span>
           </template>
           <PaletteClassRow
@@ -126,6 +126,23 @@
             @pointerdown="rowPointerDown($event, subject)"
             @select="onClassSelect(subject)"
           />
+          <!-- mousedown.prevent: a click leaves focus in the input, so the
+               arrow keys carry on through the new rows -->
+          <BaseComboboxItem
+            v-if="resultOverflow > 0"
+            value="more:subjects"
+            class="palette-row more-row"
+            data-cy="paletteShowMore"
+            @mousedown.prevent
+            @select="showMore"
+          >
+            <span class="row-icon">
+              <BaseIcon name="chevronDown" :size="14" />
+            </span>
+            <span class="row-title"
+              >Show {{ Math.min(PAGE, resultOverflow) }} more</span
+            >
+          </BaseComboboxItem>
         </BaseComboboxGroup>
 
         <!-- actions -->
@@ -333,17 +350,29 @@ watch(allSubjects, (subjects) => searchIndex.setSubjects(subjects), {
 
 const catalogSize = computed(() => allSubjects.value.length);
 
-const MAX_RESULTS = 50;
+const PAGE = 50;
+const shownResults = ref(PAGE);
 
 const fullResults = computed(() => {
   void allSubjects.value.length; // reactive dep on catalog updates
   return searchIndex.search(query.value.trim(), chosenFilters.value);
 });
 
-const classResults = computed(() => fullResults.value.slice(0, MAX_RESULTS));
-const resultOverflow = computed(() =>
-  Math.max(0, fullResults.value.length - MAX_RESULTS),
+const classResults = computed(() =>
+  fullResults.value.slice(0, shownResults.value),
 );
+const resultOverflow = computed(() =>
+  Math.max(0, fullResults.value.length - shownResults.value),
+);
+
+/** Reveal the next page and highlight its first subject. */
+function showMore() {
+  const firstNew = fullResults.value[shownResults.value];
+  shownResults.value += PAGE;
+  void nextTick(() =>
+    comboRoot.value?.highlightItem(`class:${firstNew.subject_id}`),
+  );
+}
 
 /* Actions */
 
@@ -549,10 +578,11 @@ const totalCount = computed(
     actionResults.value.length,
 );
 
-// New results under the input: highlight the first again, as typing does.
+// New results under the input: back to one page, with the first highlighted.
 watch(
   [query, activeTokenKeys],
   () => {
+    shownResults.value = PAGE;
     void nextTick(() => comboRoot.value?.highlightFirst());
   },
   { deep: true },

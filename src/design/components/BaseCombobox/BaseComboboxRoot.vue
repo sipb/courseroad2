@@ -39,10 +39,15 @@ function onHighlight(payload: { value: unknown } | undefined) {
   );
 }
 
-const root = useTemplateRef<{ highlightFirstItem?: () => void }>("root");
+const root = useTemplateRef<{
+  highlightFirstItem?: () => void;
+  highlightItem?: (value: string) => void;
+}>("root");
 
 defineExpose({
   /** Highlight the first item: after the results change underneath. */
   highlightFirst: () => root.value?.highlightFirstItem?.(),
+  /** Highlight the item with this value, scrolling it into view. */
+  highlightItem: (value: string) => root.value?.highlightItem?.(value),
 });
 </script>

@@ -4,7 +4,8 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import CommandPalette from "../../../src/components/palette/CommandPalette.vue";
 import { useAuditStore } from "../../../src/stores/audit";
-import { pressEscape, reqTree } from "../lib/fixtures";
+import { useCourseDataStore } from "../../../src/stores/courseData";
+import { makeSubject, pressEscape, reqTree } from "../lib/fixtures";
 
 // The catalog query needs the Pinia Colada plugin; tests set its state.
 const catalogState = vi.hoisted(() => ({ loading: false, failed: false }));
@@ -201,5 +202,77 @@ describe("CommandPalette catalog state", () => {
     const text = await typeQuery("6.006");
     expect(text).toContain("The subject catalog didn't load");
     expect(text).toContain("Try again");
+  });
+});
+
+describe("CommandPalette show more", () => {
+  const rowCount = () => document.querySelectorAll(".class-row").length;
+  const moreRow = () =>
+    document.querySelector<HTMLElement>('[data-cy="paletteShowMore"]');
+  const highlightedText = () =>
+    document.querySelector(".palette-row[data-highlighted]")?.textContent;
+
+  async function typeQuery(text: string): Promise<void> {
+    const input = document.querySelector<HTMLInputElement>(".palette-input");
+    input!.value = text;
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+  }
+
+  async function press(key: string): Promise<void> {
+    document
+      .querySelector(".palette-input")
+      ?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    await flushPromises();
+  }
+
+  beforeEach(async () => {
+    useCourseDataStore().subjectsInfo = Array.from({ length: 120 }, (_, i) =>
+      makeSubject({
+        subject_id: `99.${String(i).padStart(3, "0")}`,
+        title: "Paged",
+      }),
+    );
+    await mountPalette();
+    await typeQuery("paged");
+  });
+
+  it("reveals a page at a time until every match is shown", async () => {
+    expect(rowCount()).toBe(50);
+    expect(moreRow()?.textContent).toContain("Show 50 more");
+
+    moreRow()?.click();
+    await flushPromises();
+    expect(rowCount()).toBe(100);
+    expect(moreRow()?.textContent).toContain("Show 20 more");
+
+    moreRow()?.click();
+    await flushPromises();
+    expect(rowCount()).toBe(120);
+    expect(moreRow()).toBeNull();
+    expect(closeEmissions()).toEqual([]);
+  });
+
+  it("carries the highlight to the first new subject on Enter", async () => {
+    for (let i = 0; i < 50; i++) {
+      await press("ArrowDown");
+    }
+    expect(highlightedText()).toContain("Show 50 more");
+
+    await press("Enter");
+    expect(highlightedText()).toContain("99.050");
+    await press("ArrowDown");
+    expect(highlightedText()).toContain("99.051");
+  });
+
+  it("goes back to one page when the query changes", async () => {
+    moreRow()?.click();
+    await flushPromises();
+    expect(rowCount()).toBe(100);
+
+    await typeQuery("page");
+    expect(rowCount()).toBe(50);
   });
 });
