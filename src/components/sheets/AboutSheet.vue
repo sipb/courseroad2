@@ -41,19 +41,14 @@
         </p>
         <p>
           This version of CourseRoad has a rebuilt interface. Generative AI has
-          been used in the development of the user interface, but it has not
-          been used for any of the logic or data processing. Course data comes
-          from MIT's subject catalog, and requirements are based on MIT's degree
-          charts.
+          been used in the development of the new user interface. Course data
+          comes from MIT's subject catalog, and requirements are based on MIT's
+          degree charts.
         </p>
-        <!-- TODO: once this app moves from /dev to the root, point this
-             at the old app's new address. -->
-        <p>
+        <p v-if="legacyUrl" data-cy="oldVersion">
           If you would like to access the old version of CourseRoad, you can
           find it at
-          <BaseLink href="https://courseroad.mit.edu/" external
-            >courseroad.mit.edu</BaseLink
-          >.
+          <BaseLink :href="legacyUrl" external>{{ legacyLabel }}</BaseLink>.
         </p>
 
         <h2>Built by</h2>
@@ -100,6 +95,10 @@ import BaseLink from "../../design/components/BaseLink.vue";
 import BaseWordmark from "../../design/components/BaseWordmark.vue";
 
 const isOpen = defineModel<boolean>({ required: true });
+
+/** Empty until the old app has an address (.env.production). */
+const legacyUrl = import.meta.env.VITE_LEGACY_URL;
+const legacyLabel = legacyUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "");
 </script>
 
 <style scoped>

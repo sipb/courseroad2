@@ -1,20 +1,8 @@
 /**
- * Readiness: "can I actually take this, and when?" Classifies how
- * takeable a subject is, given the student's road:
- *
- *   • `ready`: prereqs satisfied by what's already behind the current term
- *   • `ready-after`: satisfied once planned courses complete; carries the
- *     earliest bucket it could be placed in
- *   • `missing`: not satisfiable by the current plan; carries the
- *     smallest set of unmet prerequisite subjects
- *   • `unknown`: the only unmet requirements aren't subjects we can point
- *     to (e.g. "permission of instructor"); never claims what it can't
- *     evaluate
- *
- * Reuses the app's own prerequisite evaluation (`reqsFulfilled`,
- * `parseRequirements`), so a "Ready" badge always agrees with the class
- * detail's checkmarks. Corequisites excluded: takeable concurrently by
- * definition.
+ * Whether and when a subject can be taken, given the road (the statuses are
+ * on `Readiness`). Uses the same evaluation as the class detail, so the two
+ * agree. `unknown` covers what can't be evaluated, such as instructor
+ * permission. Corequisites are left out: they can be taken alongside.
  */
 
 import type { CatalogView, SelectedSubject, Subject } from "../types";
@@ -30,7 +18,9 @@ import {
 import { reqsFulfilled } from "../requirements";
 
 export type Readiness =
+  /** Satisfied by what is already behind the current term. */
   | { kind: "ready" }
+  /** Satisfied once planned classes finish; `term` is the earliest bucket. */
   | { kind: "ready-after"; term: number }
   | {
       kind: "missing";

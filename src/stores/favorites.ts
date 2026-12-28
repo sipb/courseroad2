@@ -1,13 +1,7 @@
 /**
- * The student's favorite subjects: an ordered list of subject ids, shown
- * at the top of the command palette before any search.
- *
- * Logged in, FireRoad holds the list (/prefs/favorites/,
- * /prefs/set_favorites/), shared with FireRoad's other clients. Logged
- * out, it lives in this browser, under the storage consent like
- * logged-out roads, and is merged into FireRoad on the next login.
- *
- * The sync itself is stores/cloudSync.ts, shared with notes.
+ * Favorite subjects, in order. Logged in, FireRoad holds them, shared with
+ * its other clients. Logged out, they stay in this browser under the storage
+ * consent and merge into FireRoad at login (cloudSync.ts).
  */
 
 import { defineStore } from "pinia";

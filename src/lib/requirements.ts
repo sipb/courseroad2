@@ -1,13 +1,7 @@
 /**
- * Prerequisite/corequisite fulfillment engine. The edge cases (CMS/History
- * "one subject in" strings, the Brain-and-Cognitive-Sciences comma quirk,
- * film matching by title) come from years of bug reports; change behavior
- * here only with pinned tests.
- *
- * The final boolean expression is evaluated by a small recursive-descent
- * parser, and assembly follows the shared requirement grammar's
- * precedence (comma loose, slash tight; reqGrammar.ts) so this agrees
- * with prereqTree.ts on strings like "A,B/C".
+ * Prerequisite and corequisite evaluation. The odd cases come from years of
+ * bug reports: change them only with pinned tests. Precedence (comma loose,
+ * slash tight) follows reqGrammar.ts, so this agrees with prereqTree.ts.
  */
 
 import type { CatalogView, SelectedSubject } from "./types";
@@ -209,16 +203,10 @@ function toBooleanExpression(expression: string): string {
 }
 
 /**
- * Whether a FireRoad requirement string (e.g. "6.0001/(6.01, 6.02)") is
- * fulfilled by the given subjects.
- *
- * Quirks:
- * - '"One/Two subject(s) in X"' strings are matched against subject ids
- *   (or titles, for film) using `convertReqToID`.
- * - "one subject in CMS / History" is treated as (one in CMS)||(one in
- *   History), and FireRoad's "Brain and Cognitive Sciences" comma split is
- *   special-cased.
- * - Any other quoted string (e.g. "permission of instructor") is false.
+ * Whether a requirement string (e.g. "6.0001/(6.01, 6.02)") is fulfilled by
+ * the given subjects. Quoted text is false ("permission of instructor")
+ * unless it is an "One/Two subject(s) in X" form. "CMS / History" and
+ * "Brain and Cognitive Sciences" are special-cased.
  */
 export function reqsFulfilled(
   catalog: CatalogView,

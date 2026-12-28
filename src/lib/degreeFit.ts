@@ -1,13 +1,8 @@
 /**
- * Degree fit: ranks majors/minors by progress toward the active road.
- * Never re-derives fulfillment, reads FireRoad's own `percent_fulfilled`
- * from the same `/requirements/progress/` tree the audit panel renders. No
- * scoring model, no inference.
- *
- * Percent, not a subject count: a program's top-level `max` is FireRoad's
- * normalized scale, not a subject count (16-ENG's max is 16 for a 72-unit
- * requirement), so raw counts aren't comparable across programs. For
- * the same reason, majors and minors rank in separate groups.
+ * Ranks majors and minors by FireRoad's own `percent_fulfilled`. Percent,
+ * because a program's `max` is a normalized scale and not a subject count,
+ * so raw counts don't compare; majors and minors rank apart for the same
+ * reason.
  */
 
 import { entrySubtitle } from "./audit";

@@ -1,13 +1,8 @@
 /**
- * The student's notes on subjects ("check prereqs with prof"), keyed by
- * subject id: one note per subject, whichever road or term it sits in.
- *
- * Logged in, FireRoad holds them (/prefs/notes/, /prefs/set_notes/), so
- * they follow the student across devices and FireRoad's other clients.
- * Logged out, they live in this browser, under the storage consent like
- * logged-out roads, and are merged into FireRoad on the next login.
- *
- * The sync itself is stores/cloudSync.ts, shared with favorites.
+ * Subject notes, one per subject id whichever road it sits in. Logged in,
+ * FireRoad holds them, shared with its other clients. Logged out, they stay
+ * in this browser under the storage consent and merge at login
+ * (cloudSync.ts).
  */
 
 import { defineStore } from "pinia";

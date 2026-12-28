@@ -1,16 +1,8 @@
 /**
- * Moves legacy cookie state into origin-isolated storage. After this and
- * recordOldAppUse the app never reads `document.cookie`. Flags move once;
- * roads are checked on every boot, since the old app may still be in use.
- *
- * Data migrates, authority does not, since a planted cookie cannot be
- * told from a real one: the bearer token, the schema version, and the
- * login and consent flags are dropped. Logged-out roads are migrated
- * through the same validator, since losing them is the worse failure; a
- * planted one can add a road but never replace the student's edits.
- *
- * Cookies are never deleted: the old app on this origin still reads them,
- * and clears localStorage when its versionNumber cookie is missing.
+ * Moves old-app cookie state into localStorage: flags once, roads on every
+ * boot. Any mit.edu host can plant a cookie, so tokens, login, consent and
+ * the schema version are never taken from one, and a road only ever adds.
+ * Cookies are never deleted: the old app still reads them.
  */
 
 import {

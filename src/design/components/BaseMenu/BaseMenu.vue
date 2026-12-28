@@ -21,16 +21,10 @@
 
 <script setup lang="ts">
 /**
- * An action menu: role="menu", arrow keys, typeahead, Home/End, focus
- * return to the trigger, and the trigger's aria-haspopup/aria-expanded
- * are Reka UI's DropdownMenu. The trigger slot's single element becomes
- * the trigger (as-child). Content is BaseMenuItem, BaseMenuRadioGroup with
- * BaseMenuRadioItem, BaseMenuLabel and BaseMenuSeparator. Attrs and listeners (e.g.
- * @close-auto-focus) go to the content. Not modal: a menu is a transient
- * list, not a dialog, and a modal one hides the page from assistive tech
- * (aria-hidden) while leaving it focusable. Arrow keys stay in the menu;
- * Tab, a click outside, or Escape closes it. Added here, as in BasePopover:
- * Escape closes one layer and is marked consumed for window listeners.
+ * An action menu on Reka UI's DropdownMenu; the trigger slot takes one
+ * element. Not modal: that would hide the page from assistive tech while
+ * leaving it focusable. Escape closes one layer and is marked consumed for
+ * window listeners, as in BasePopover.
  */
 import "../popover.css";
 import "../rows.css";

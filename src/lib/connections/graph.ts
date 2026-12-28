@@ -1,13 +1,8 @@
 /**
- * The Connections graph state machine: pure and deterministic. Every
- * operation takes a `GraphState` and returns a new one. The graph starts
- * as the student's road (anchors); each expansion reveals a capped,
- * ranked set of neighbors.
- *
- * Collapse recomputes reachability by mark-and-sweep from the roots
- * (anchors ∪ pinned) rather than reference-counting introductions, which
- * strands introducer cycles (expand A→N, N→M, M re-introduces N;
- * collapsing A leaves N/M pointing only at each other).
+ * The Connections graph state machine: pure, each operation returns a new
+ * `GraphState`. Collapse sweeps from the roots (anchors and pinned) rather
+ * than counting references, which would strand nodes that introduced each
+ * other.
  */
 
 import type { EdgeEngine } from "./edges";

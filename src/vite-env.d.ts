@@ -8,6 +8,8 @@ interface ViteTypeOptions {
 interface ImportMetaEnv {
   readonly VITE_URL: string;
   readonly VITE_FIREROAD_URL: string;
+  /** Where the old CourseRoad lives; unset hides the link to it. */
+  readonly VITE_LEGACY_URL?: string;
 }
 
 interface ImportMeta {

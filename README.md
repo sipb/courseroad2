@@ -41,6 +41,8 @@ Set in `.env.development`, `.env.staging`, `.env.production`, and
 
 - `VITE_FIREROAD_URL`: FireRoad API base URL
 - `VITE_URL`: this app's base URL, used for the OAuth redirect
+- `VITE_LEGACY_URL`: the old CourseRoad's address, linked from About;
+  empty hides the link
 
 ## Routes
 

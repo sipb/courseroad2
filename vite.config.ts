@@ -7,14 +7,9 @@ import { imagetools } from "vite-imagetools";
 import { departmentColorsCss } from "./src/design/departmentPalette.ts";
 
 /**
- * Build-only CSP meta tag. The authoritative policy is the
- * Content-Security-Policy header in the deploy .htaccess files; this meta
- * tag is the fallback for hosts that strip headers. It is injected at
- * build time only; the dev server needs eval and websockets for HMR,
- * which the policy forbids. frame-ancestors and the non-CSP headers
- * cannot be expressed in a meta tag and live in .htaccess alone.
- * Inline scripts (the analytics init) are allowed by hash, computed from
- * the page itself; tests/unit/csp.spec.ts holds .htaccess to the same hashes.
+ * CSP meta tag, a fallback for hosts that strip the .htaccess header. Build
+ * only: the dev server needs eval and websockets. Inline scripts are allowed
+ * by hash; tests/unit/csp.spec.ts holds .htaccess to the same hashes.
  */
 const cspMeta = (mode: string): PluginOption => ({
   name: "csp-meta",

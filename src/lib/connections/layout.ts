@@ -1,16 +1,8 @@
 /**
- * Deterministic incremental layout, no force simulation. Every node sits
- * in a grid cell: row = the road term it belongs to (or is projected to
- * reach), column = its position among that row's department-sorted
- * occupants.
- *
- * Rows are compacted to the buckets present nodes use, so a node's row
- * can shift when a semester gains its first node or loses its last. A
- * node's column within its row never changes once assigned, and a node
- * whose row is unchanged keeps its exact position across a pass.
- *
- * Pinned/dragged positions are authoritative and survive every pass,
- * including tidy.
+ * Deterministic grid layout: a row per road term in use, a column per
+ * subject. A row can shift as terms gain or lose nodes; a node's column
+ * never changes once assigned. Dragged and pinned positions survive every
+ * pass, including tidy.
  */
 
 import { NUM_SEMESTERS } from "../offering";

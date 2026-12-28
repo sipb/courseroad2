@@ -13,20 +13,10 @@
 
 <script setup lang="ts">
 /**
- * A search field with its result list always showing beneath it: the
- * command-palette shape of a combobox, not a dropdown. Reka UI's
- * Combobox supplies role="combobox" on the input, aria-activedescendant
- * tracking the highlighted option, the arrow/Home/End keys, Enter to
- * choose, hover-to-highlight, and scrolling the highlight into view.
- *
- * The caller owns the results: nothing is filtered here, and no value is
- * held, since choosing an item is an action (BaseComboboxItem's select), not
- * a selection that stays.
- *
- * Children: BaseComboboxInput, then BaseComboboxList holding BaseComboboxGroup and
- * BaseComboboxItem. Anything else the caller puts inside (filter chips, a
- * status line) counts as part of the combobox, so focusing or clicking
- * it does not dismiss the list.
+ * A search field with its results always showing, as in a command palette.
+ * The caller filters the results, and no value is kept: choosing an item
+ * is an action. Anything placed inside counts as part of the combobox, so
+ * clicking it does not dismiss the list.
  */
 import { useTemplateRef } from "vue";
 import { ComboboxRoot } from "reka-ui";

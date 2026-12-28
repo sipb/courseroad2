@@ -12,14 +12,9 @@
 
 <script setup lang="ts">
 /**
- * The result list of a BaseComboboxRoot (role="listbox"), laid out in place
- * under the input rather than floating. Attrs (a class) go to the list.
- *
- * Escape: the list is the top dismissable layer while it shows, so an
- * Escape anywhere reaches it before any dialog it sits in. It emits
- * "escape" with the event; a caller inside a dialog closes the dialog
- * there, and calls preventDefault to mark the keypress consumed for
- * window-level listeners.
+ * The result list of a BaseComboboxRoot, in place rather than floating.
+ * Escape reaches it before any dialog around it and emits "escape"; there
+ * the caller closes that dialog and calls preventDefault.
  */
 import { ComboboxContent, ComboboxViewport } from "reka-ui";
 

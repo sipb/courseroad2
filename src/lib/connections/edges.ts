@@ -1,14 +1,7 @@
 /**
- * Edge extraction: turns the catalog's prerequisite graph (forward and
- * reverse) into typed, deduplicated graph edges. Other signals (curated
- * relateds, shared prereqs, topical similarity) were tried and dropped as
- * noise.
- *
- * Invariants: prereq strings parse to leaf subject ids only; references
- * resolve through `old_id`, unresolvable ones drop; generic placeholders
- * and custom activities are never nodes; no self-edges; one merged edge
- * per pair; hub fan-out is ranked so expansion can cap it. Extraction is
- * memoized per subject.
+ * Turns the catalog's prerequisites into typed graph edges, one per pair.
+ * Old ids resolve through `old_id`; unknown ids, generic placeholders and
+ * custom activities never become nodes. Memoized per subject.
  */
 
 import type { CatalogView, Subject } from "../types";

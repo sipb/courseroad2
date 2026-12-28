@@ -6,16 +6,9 @@
 
 <script setup lang="ts">
 /**
- * One option in a BaseComboboxList (role="option"). Highlighted, by arrow
- * key or by hover, it carries data-highlighted and becomes the input's
- * aria-activedescendant; style [data-highlighted], not a class of your
- * own; the row look is .base-row (rows.css), with the caller's layout on
- * top. Choosing it (Enter, or a click) emits "select". Nothing is kept
- * selected: choosing is the caller's action.
- *
- * Reka chooses on Enter by clicking the highlighted item, so the select
- * event alone cannot tell a key from a pointer; a caller that acts
- * differently on each tracks which came last itself.
+ * One option in a BaseComboboxList. Style [data-highlighted], which both
+ * arrow keys and hover set. "select" fires for Enter and click alike (Reka
+ * clicks the item on Enter), so a caller that cares tracks which came last.
  */
 import "../rows.css";
 import { ComboboxItem } from "reka-ui";

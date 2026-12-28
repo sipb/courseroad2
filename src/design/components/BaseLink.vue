@@ -15,17 +15,10 @@
 
 <script setup lang="ts">
 /**
- * A text link. Two tones:
- * - "inline" (default): a link inside a sentence; ink and underlined,
- *   since color alone must not be what marks it (WCAG 1.4.1).
- * - "quiet": a standalone link in a list, footer or stat; it takes the
- *   color around it and shows accent and an underline on hover. The
- *   caller's container sets the color and font.
- *
- * external opens a new tab and appends BaseIcon's external mark, which
- * tells screen readers so. hideExternalMark drops the mark for a link
- * whose aria-label says it already. A link styled as a button is
- * BaseButton with an href.
+ * A text link. "inline" is underlined, since color alone must not mark a
+ * link in a sentence (WCAG 1.4.1); "quiet" is for links that stand alone.
+ * external adds a mark that screen readers hear; hideExternalMark is for a
+ * link whose aria-label already says it.
  */
 import BaseIcon from "./BaseIcon.vue";
 
