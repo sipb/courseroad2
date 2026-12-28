@@ -612,7 +612,7 @@ export const useAuthStore = defineStore("auth", {
             other_name: response.data.other_name!,
             other_agent: response.data.other_agent!,
             other_date: response.data.other_date!,
-            other_contents: response.data.other_contents!,
+            other_contents: response.data.other_contents || undefined,
             this_agent: response.data.this_agent,
             this_date: response.data.this_date,
           };
@@ -785,6 +785,12 @@ export const useAuthStore = defineStore("auth", {
       if (!(roadID in useCourseDataStore().roads)) {
         // Deleted while the dialog was open.
         this.resolveConflict();
+        return;
+      }
+      if (this.conflictInfo.other_contents === undefined) {
+        // The cloud's version is that the road is deleted.
+        this.resolveConflict();
+        this.deleteRoad(roadID);
         return;
       }
       const remoteRoad = {

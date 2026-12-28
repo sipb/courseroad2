@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 
 const mocks = vi.hoisted(() => ({
   getRoad: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock("../../../src/stores/fireroadClient", () => ({
   fireroad: mocks,
 }));
 
+import ConflictDialog from "../../../src/components/sheets/ConflictDialog.vue";
 import { useAuthStore } from "../../../src/stores/auth";
 import {
   onRoadChange,
@@ -23,6 +25,8 @@ import {
 } from "../../../src/stores/courseData";
 import { history } from "../../../src/stores/history";
 import { createRoad, deleteRoadWithUndo } from "../../../src/stores/roadOps";
+
+enableAutoUnmount(afterEach);
 
 const emptyContents = () => ({
   coursesOfStudy: ["girs"],
@@ -376,6 +380,67 @@ describe("a save answer for a road deleted meanwhile", () => {
     } as never);
     auth.updateLocal("42");
     expect("42" in store.roads).toBe(false);
+  });
+});
+
+/** FireRoad's answer to saving a road it no longer has. */
+const DELETED_ELSEWHERE = {
+  status: 200,
+  data: {
+    success: true,
+    result: "conflict",
+    other_name: "",
+    other_agent: "",
+    other_date: "",
+    other_contents: "",
+  },
+};
+
+describe("saving a road deleted on another device", () => {
+  async function openConflict() {
+    seedRoad("7");
+    seedRoad("42");
+    mocks.syncRoad.mockResolvedValueOnce(DELETED_ELSEWHERE);
+    addSubject("6.1010");
+    await vi.advanceTimersByTimeAsync(600);
+    mount(ConflictDialog, { attachTo: document.body });
+    await flushPromises();
+  }
+  const press = (label: string) =>
+    [...document.querySelectorAll("button")]
+      .find((b) => b.textContent.trim() === label)!
+      .click();
+
+  it("says so, and can keep this copy as a new road", async () => {
+    await openConflict();
+    expect(document.body.textContent).toContain("deleted somewhere else");
+
+    mocks.syncRoad.mockResolvedValue({
+      status: 200,
+      data: { success: true, id: 77, result: "update_remote" },
+    });
+    press("Keep this copy");
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(mocks.syncRoad.mock.lastCall![0].override).toBe(true);
+    const { roads } = useCourseDataStore();
+    expect("42" in roads).toBe(false);
+    expect(roads["77"].contents.selectedSubjects[1][0].subject_id).toBe(
+      "6.1010",
+    );
+    expect(useAuthStore().conflictDialog).toBe(false);
+  });
+
+  it("can delete it here too", async () => {
+    await openConflict();
+    press("Delete it here too");
+    await vi.advanceTimersByTimeAsync(600);
+
+    const store = useCourseDataStore();
+    expect("42" in store.roads).toBe(false);
+    expect(store.activeRoad in store.roads).toBe(true);
+    expect(mocks.syncRoad).toHaveBeenCalledTimes(1);
+    expect(useAuthStore().conflictDialog).toBe(false);
   });
 });
 

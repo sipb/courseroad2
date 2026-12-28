@@ -7,14 +7,35 @@
   >
     <div v-if="conflictInfo !== undefined" class="conflict">
       <header class="conflict-head">
-        <h2 class="conflict-title">This road was changed in two places</h2>
-        <p class="conflict-sub">
+        <h2 class="conflict-title">
+          {{
+            deletedElsewhere
+              ? "This road was deleted somewhere else"
+              : "This road was changed in two places"
+          }}
+        </h2>
+        <p v-if="deletedElsewhere" class="conflict-sub">
+          “{{ roads[conflictInfo.id]?.name }}” was edited here after another tab
+          or device deleted it. Keep this copy, or delete it here too.
+        </p>
+        <p v-else class="conflict-sub">
           “{{ roads[conflictInfo.id]?.name }}” was edited here and in another
           tab or device. Keep one version. The other is discarded.
         </p>
       </header>
 
-      <div class="conflict-cols">
+      <div v-if="deletedElsewhere" class="conflict-actions">
+        <BaseButton variant="danger" @click="auth.updateLocal(conflictInfo.id)">
+          Delete it here too
+        </BaseButton>
+        <BaseButton
+          variant="primary"
+          @click="auth.updateRemote(conflictInfo.id)"
+        >
+          Keep this copy
+        </BaseButton>
+      </div>
+      <div v-else class="conflict-cols">
         <div
           v-for="side in ['remote', 'local']"
           :key="side"
@@ -68,6 +89,7 @@
 import { computed } from "vue";
 import BaseButton from "../../design/components/BaseButton.vue";
 import BaseSheet from "../../design/components/BaseSheet.vue";
+import { agentLabel } from "../../lib/agent";
 import { flatten } from "../../lib/types";
 import type { SelectedSubject } from "../../lib/types";
 import { useAuthStore } from "../../stores/auth";
@@ -79,6 +101,11 @@ const store = useCourseDataStore();
 const conflictInfo = computed(() => auth.conflictInfo);
 const conflictDialog = computed(() => auth.conflictDialog);
 const roads = computed(() => store.roads);
+const deletedElsewhere = computed(
+  () =>
+    conflictInfo.value !== undefined &&
+    conflictInfo.value.other_contents === undefined,
+);
 
 const localFlatSubjects = computed<SelectedSubject[]>(() => {
   if (conflictInfo.value === undefined) {
@@ -92,7 +119,7 @@ function subjectsFor(side: string): SelectedSubject[] {
     return [];
   }
   return side === "remote"
-    ? conflictInfo.value.other_contents.selectedSubjects
+    ? (conflictInfo.value.other_contents?.selectedSubjects ?? [])
     : localFlatSubjects.value;
 }
 
@@ -100,9 +127,11 @@ function agentFor(side: string): string {
   if (conflictInfo.value === undefined) {
     return "";
   }
-  return side === "remote"
-    ? conflictInfo.value.other_agent
-    : (roads.value[conflictInfo.value.id]?.agent ?? "");
+  return agentLabel(
+    side === "remote"
+      ? conflictInfo.value.other_agent
+      : (roads.value[conflictInfo.value.id]?.agent ?? ""),
+  );
 }
 
 function dateFor(side: string): string {
@@ -141,9 +170,7 @@ function isChanged(subjectIndex: number, side: string): boolean {
     return false;
   }
   const remote = renumberDuplicates(
-    conflictInfo.value.other_contents.selectedSubjects.map(
-      (s) => s.subject_id + " " + s.semester,
-    ),
+    subjectsFor("remote").map((s) => s.subject_id + " " + s.semester),
   );
   const local = renumberDuplicates(
     localFlatSubjects.value.map((s) => s.subject_id + " " + s.semester),
@@ -172,6 +199,13 @@ function isChanged(subjectIndex: number, side: string): boolean {
   font: var(--text-body);
   color: var(--base-ink-2);
   margin: var(--space-2) 0 0;
+}
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5) var(--space-5);
 }
 .conflict-cols {
   display: grid;

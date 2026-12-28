@@ -103,7 +103,8 @@ export interface SyncRoadResponse {
   other_name?: string;
   other_agent?: string;
   other_date?: string;
-  other_contents?: FlatRoadContents;
+  /** "" (like the other fields) when the road is gone from the server. */
+  other_contents?: FlatRoadContents | "";
   this_agent?: string;
   this_date?: string;
   // update_local payload

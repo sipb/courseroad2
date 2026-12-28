@@ -204,7 +204,8 @@ export interface ConflictInfo {
   other_name: string;
   other_agent: string;
   other_date: string;
-  other_contents: FlatRoadContents;
+  /** Absent when the road was deleted elsewhere. */
+  other_contents?: FlatRoadContents;
   this_agent?: string;
   this_date?: string;
 }

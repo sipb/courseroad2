@@ -4,7 +4,7 @@ import { cy, mockFireroad, seedReturningVisitor } from "./support/app";
 /** A returning logged-in student's reads start in parallel from main.ts,
  *  and boot sync uses each instead of sending its own. */
 
-const VERIFY_DELAY_MS = 300;
+const VERIFY_DELAY_MS = 1000;
 const ROADS_DELAY_MS = 500;
 
 async function seedLogin(context: BrowserContext): Promise<void> {
@@ -142,7 +142,7 @@ test("a road in the URL is fetched alongside the road list, each read once", asy
   expectListPrefetched(timeline);
   const roadSentAt = timeline.sent.get("/sync/roads/?id=100")![0];
   expect(roadSentAt).toBeLessThan(timeline.roadsAnsweredAt!);
-  expect(page).toHaveURL(/\/road\/100/);
+  await expect(page).toHaveURL(/\/road\/100/);
   expect(errors).toEqual([]);
 });
 

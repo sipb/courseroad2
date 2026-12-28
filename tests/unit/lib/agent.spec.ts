@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claimTabID, getAgent, randomTabID } from "../../../src/lib/agent";
+import {
+  agentLabel,
+  claimTabID,
+  getAgent,
+  randomTabID,
+} from "../../../src/lib/agent";
 import {
   STORAGE_KEYS,
   readValue,
@@ -9,8 +14,8 @@ import {
 import { storedEntry } from "./fixtures";
 
 /**
- * The agent string is stored in synced roads and shown in FireRoad's
- * conflict dialog, so its shape is a frozen surface.
+ * FireRoad stores the agent string with each road and compares it to decide
+ * whether a save conflicts.
  */
 
 // Storage mechanics, not the consent rule: consent is granted.
@@ -23,11 +28,41 @@ afterEach(() => {
 });
 
 describe("getAgent", () => {
-  it("stamps platform, browser, and tab id in the frozen shape", () => {
-    const agent = getAgent("3");
-    expect(agent.endsWith(" Tab 3")).toBe(true);
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stamps platform, browser, tab id, and a code", () => {
     // jsdom reports its own platform/browser; the shape is what matters.
-    expect(agent).toMatch(/^.* .* Tab 3$/);
+    expect(getAgent("3")).toMatch(/^.* .* Tab 3 #[0-9a-z]{5}$/);
+  });
+
+  it("stays the same within a page load", () => {
+    expect(getAgent("1")).toBe(getAgent("1"));
+  });
+
+  it("differs between page loads with the same tab id", async () => {
+    vi.resetModules();
+    const other = await import("../../../src/lib/agent");
+    expect(other.getAgent("1")).not.toBe(getAgent("1"));
+  });
+
+  it("fits FireRoad's 50-character column with the tab and code whole", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Safari/537.36",
+    );
+    const agent = getAgent("a1b2c3d4e5");
+    expect(agent.length).toBeLessThanOrEqual(50);
+    expect(agent).toMatch(/ Tab a1b2c3d4e5 #[0-9a-z]{5}$/);
+  });
+});
+
+describe("agentLabel", () => {
+  it("hides the code", () => {
+    expect(agentLabel(getAgent("2"))).toMatch(/ Tab 2$/);
+  });
+
+  it("leaves other clients' and older labels alone", () => {
+    expect(agentLabel("Win32 Chrome Tab 2")).toBe("Win32 Chrome Tab 2");
+    expect(agentLabel("iPhone")).toBe("iPhone");
   });
 });
 

@@ -1,8 +1,7 @@
 /**
- * Per-tab agent identity for FireRoad conflict detection: each browser
- * tab gets a numeric id (sessionStorage plus a shared "tabs" entry in
- * origin-isolated storage), and saves are stamped
- * "<platform> <browser> Tab <id>".
+ * Agent identity for FireRoad conflict detection: each browser tab gets a
+ * numeric id (sessionStorage plus a shared "tabs" entry in origin-isolated
+ * storage), and saves are stamped "<platform> <browser> Tab <id> #<code>".
  */
 
 import { UAParser } from "ua-parser-js";
@@ -17,10 +16,29 @@ function readTabs(): TabIds | undefined {
   return tabs !== undefined && Array.isArray(tabs.ids) ? tabs : undefined;
 }
 
+/** FireRoad's column length; a label it cut short would never match again. */
+const AGENT_MAX_LENGTH = 50;
+
+/**
+ * FireRoad overwrites without a conflict when the last save has the same
+ * agent. Tab ids repeat across devices and in duplicated tabs, so each page
+ * load adds its own code.
+ */
+const loadCode = Math.floor(Math.random() * 36 ** 5)
+  .toString(36)
+  .padStart(5, "0");
+
 /** Agent string sent with every road save. */
 export function getAgent(tabID: string): string {
   const ua = UAParser(navigator.userAgent);
-  return (ua.os.name ?? "") + " " + ua.browser.name + " Tab " + tabID;
+  const client = (ua.os.name ?? "") + " " + ua.browser.name;
+  const suffix = ` Tab ${tabID} #${loadCode}`;
+  return client.slice(0, AGENT_MAX_LENGTH - suffix.length) + suffix;
+}
+
+/** An agent string without its code, for display. */
+export function agentLabel(agent: string): string {
+  return agent.replace(/ #[0-9a-z]{5}$/, "");
 }
 
 /** Random fallback tab id (used before cookies are allowed). */
