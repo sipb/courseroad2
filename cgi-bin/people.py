@@ -1,56 +1,64 @@
 #!/usr/bin/python3
-from cgi import FieldStorage
+
 from configparser import ConfigParser
 from json import dumps, loads
-from os import path
-from requests import get
+from os import environ, path
+from urllib.parse import parse_qs, quote
+from urllib.request import Request, urlopen
 
-args = FieldStorage()
+PEOPLE_URL = "https://mit-people-v3.cloudhub.io/people/v3/people/"
+TIMEOUT_SECONDS = 8
 
-error = "Status: 400 Bad Request\n"
-header = "Content-Type: application/json\n\n"
 
-if "kerb" not in args:
-    output = {"error": "kerb was not specified"}
-    header = error + header
-else:
+def read_credentials():
     c = ConfigParser()
+    with open(
+        path.join(path.dirname(path.realpath(__file__)), "credentials.ini")
+    ) as fp:
+        c.read_file(fp)
+
+    return {
+        "client_id": c["Credentials"]["ID"],
+        "client_secret": c["Credentials"]["Secret"],
+    }
+
+
+def look_up(kerb, credentials):
+    # always escape user input (in this case, the kerb) :/
+    request = Request(PEOPLE_URL + quote(kerb, safe=""), headers=credentials)
+    with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        data = loads(response.read().decode("utf-8"))
+    affiliation = data["item"]["affiliations"][0]
+
+    if affiliation["type"] != "student":
+        return {"error": "user is not a student"}
+
+    if affiliation["classYear"] == "G":
+        return {"error": "user is a graduate student (currently unhandled)"}
+
+    return {"year": int(affiliation["classYear"]) - 1}
+
+
+def respond(query):
+    kerb = parse_qs(query).get("kerb", [""])[0]
+    if not kerb:
+        return {"error": "kerb was not specified"}
+
     try:
-        with open(
-            path.join(path.dirname(path.realpath(__file__)), "credentials.ini")
-        ) as fp:
-            c.read_file(fp)
-        response = get(
-            "https://mit-people-v3.cloudhub.io/people/v3/people/{0}".format(
-                args["kerb"].value
-            ),
-            headers={
-                "client_id": c["Credentials"]["ID"],
-                "client_secret": c["Credentials"]["Secret"],
-            },
-        )
-        if response.status_code != 200:
-            header = error + header
-            output = {"error": "could not get user data"}
-        else:
-            data = loads(response.text)
-            if data["item"]["affiliations"][0]["type"] != "student":
-                header = error + header
-                output = {"error": "user is not a student"}
-            else:
-                year = data["item"]["affiliations"][0]["classYear"]
-                if year == "G":
-                    header = error + header
-                    output = {
-                        "error": "user is a graduate student (currently unhandled)"
-                    }
-                else:
-                    year = int(year)
-                    year = year - 1
-                    output = {"year": year}
+        credentials = read_credentials()
     except Exception:
-        header = error + header
-        output = {"error": "could not read credentials"}
+        return {"error": "could not read credentials"}
+
+    try:
+        return look_up(kerb, credentials)
+    except Exception:
+        return {"error": "could not get user data"}
+
+
+output = respond(environ.get("QUERY_STRING", ""))
+header = "Content-Type: application/json\n\n"
+if "error" in output:
+    header = "Status: 400 Bad Request\n" + header
 
 print(header)
 print(dumps(output))
