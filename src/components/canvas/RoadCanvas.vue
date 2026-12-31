@@ -65,6 +65,9 @@
           Not now
         </BaseButton>
       </p>
+      <p class="year-prompt-text">
+        In an MEng? Pick Fifth Year. Other grad students can choose Not now.
+      </p>
     </div>
     <div v-else class="canvas-toolbar">
       <BasePopover v-model="settingsOpen" align="start" label="Class year">
@@ -96,6 +99,7 @@
           <BaseCheckbox
             class="settings-check"
             :model-value="showFifthYear"
+            :disabled="needsFifthYear"
             @update:model-value="setShowFifthYear"
           >
             Show a fifth year
@@ -271,12 +275,16 @@ const termLabelNow = computed(() =>
 );
 
 const showFifthYearPref = ref(readRawFlag(STORAGE_KEYS.showFifthYear));
-const showFifthYear = computed(
+/** Hiding the row would hide classes or the student's own year. */
+const needsFifthYear = computed(
   () =>
-    showFifthYearPref.value ||
+    store.userYear === 4 ||
     props.selectedSubjects
       .slice(13, NUM_SEMESTERS)
       .some((bucket) => bucket.length > 0),
+);
+const showFifthYear = computed(
+  () => showFifthYearPref.value || needsFifthYear.value,
 );
 function setShowFifthYear(value: boolean) {
   showFifthYearPref.value = value;
@@ -284,7 +292,7 @@ function setShowFifthYear(value: boolean) {
 }
 
 const visibleYears = computed(() =>
-  showFifthYear.value ? [0, 1, 2, 3, 4] : [0, 1, 2, 3],
+  showFifthYear.value || choosingYear.value ? [0, 1, 2, 3, 4] : [0, 1, 2, 3],
 );
 
 function yearBuckets(year: number): number[] {

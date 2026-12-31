@@ -94,6 +94,8 @@ const model = defineModel<boolean>({ required: true });
 .base-checkbox-box[data-disabled] {
   background: var(--base-surface-sunken);
   box-shadow: inset 0 0 0 1px var(--base-line);
+  /* The on-accent check mark vanishes on this fill. */
+  color: var(--base-ink-2);
 }
 .base-checkbox-box:focus-visible {
   outline: none;

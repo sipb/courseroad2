@@ -283,6 +283,9 @@
         <div class="sg-row-wrap">
           <BaseCheckbox v-model="demoCheck">Show a fifth year</BaseCheckbox>
           <BaseCheckbox :model-value="false" disabled>Disabled</BaseCheckbox>
+          <BaseCheckbox :model-value="true" disabled>
+            Checked, disabled
+          </BaseCheckbox>
         </div>
       </div>
 

@@ -84,6 +84,27 @@ test("a junior picks their row: the year is set, the road stays empty", async ({
   await expect(cy(page, "yearPrompt")).toHaveCount(0);
 });
 
+test("an MEng student picks the fifth year, and keeps its row", async ({
+  context,
+  page,
+}) => {
+  await mockFireroad(context);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/");
+  await expect(cy(page, "yearPrompt")).toContainText("In an MEng?");
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+  await page.getByRole("button", { name: "That's me, fifth year" }).click();
+
+  await expect(cy(page, "semester_title")).toContainText("Fifth Year");
+  await expect(page.locator('[data-cy$="__semester_13"]')).toBeVisible();
+});
+
 test("a persisted road's audit computes on load (one request per program)", async ({
   context,
   page,
