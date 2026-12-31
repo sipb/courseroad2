@@ -163,7 +163,7 @@ export default defineComponent({
           })
           .catch(() => {
             console.log("Failed to find user year");
-          };
+          });
       }
     },
   },
