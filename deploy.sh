@@ -19,7 +19,7 @@ if [ "$1" = "prod" ]; then
   echo -n "You are about to deploy to the production site, are you sure? (y/n)? "
   read -r answer
   if [ "$answer" != "${answer#[Yy]}" ]; then
-    scp -r deploy/production/.htaccess dist/* "$2@athena.dialup.mit.edu:/mit/courseroad/web_scripts/courseroad/"
+    scp -r deploy/production/.htaccess dist/* cgi-bin "$2@athena.dialup.mit.edu:/mit/courseroad/web_scripts/courseroad/"
   else
     echo cancelled
   fi

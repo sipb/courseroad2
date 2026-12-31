@@ -20,6 +20,7 @@ import {
   writeValue,
 } from "../lib/appStorage";
 import { getAgent, claimTabID, randomTabID } from "../lib/agent";
+import { fetchClassYear } from "../lib/classYear";
 import {
   advanceSavedSemester,
   semesterForYear,
@@ -140,6 +141,8 @@ export const useAuthStore = defineStore("auth", {
     newRoads: [] as string[],
     saveWarnings: [] as SaveWarning[],
     gettingUserData: false,
+    /** No class year on the account, and the lookup found none: ask. */
+    needsClassYear: false,
     currentlySaving: false,
     tabID: randomTabID(),
     justLoaded: true,
@@ -235,6 +238,12 @@ export const useAuthStore = defineStore("auth", {
         return Promise.reject(err);
       }
       if (verifyResponse.data.success) {
+        // New accounts are at 0, and some hold a negative saved by mistake.
+        // Not awaited, so the roads load without it.
+        if (!(verifyResponse.data.current_semester >= 1)) {
+          void this.fillClassYear();
+          return verifyResponse.data;
+        }
         const saved = serverToSavedSemester(
           verifyResponse.data.current_semester,
         );
@@ -251,6 +260,29 @@ export const useAuthStore = defineStore("auth", {
       // The server answered and refused the token.
       this.logoutUser();
       return Promise.reject(new Error("Token not valid"));
+    },
+
+    /** Give an account with no class year one: the year picked here before
+     *  logging in, else the directory's, else ask. */
+    async fillClassYear() {
+      const store = useCourseDataStore();
+      // The default is freshman, so a later year was picked.
+      if (store.userYear > 0) {
+        this.changeSemester(store.userYear);
+        return;
+      }
+      const account = this.accessInfo;
+      const before = store.currentSemester;
+      const year = await fetchClassYear(account?.academic_id);
+      if (this.accessInfo !== account || store.currentSemester !== before) {
+        // Logged out, or picked a year, during the lookup.
+        return;
+      }
+      if (year !== undefined) {
+        this.changeSemester(year);
+      } else if (readValue<string>(STORAGE_KEYS.hasOnboarded) !== "true") {
+        this.needsClassYear = true;
+      }
     },
 
     async retrieveRoad(roadID: string, options: { background?: boolean } = {}) {

@@ -29,5 +29,8 @@ npm-debug.log*
 # Local overrides
 *.local
 
+# People API credentials, kept only on the server
+cgi-bin/credentials.ini
+
 # Vite config compile artifacts
 vite.config.ts.timestamp-*

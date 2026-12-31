@@ -205,6 +205,18 @@ watch(
   { immediate: true },
 );
 
+// Wait for the roads: one still loading looks empty, and picking freshman
+// would add starter classes to it.
+watch(
+  () => auth.needsClassYear && !auth.gettingUserData,
+  (ask) => {
+    if (ask) {
+      auth.needsClassYear = false;
+      startChoosingYear();
+    }
+  },
+);
+
 /* Plan / Explore mode */
 function navigateMode(mode: "plan" | "explore") {
   // Every entry point already hides itself on mobile; this is the backstop.

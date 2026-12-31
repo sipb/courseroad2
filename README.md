@@ -62,3 +62,7 @@ Builds, then copies `dist/` to the MIT locker over scp. `dev` publishes
 to courseroad.mit.edu/dev/; `prod` asks for confirmation first and
 publishes to courseroad.mit.edu. Requires access to the courseroad
 locker.
+
+`prod` also copies `cgi-bin/people.py`, which looks up a new account's class
+year in MIT's People API. Its `credentials.ini` lives only in the locker's
+`cgi-bin/`. `/dev` uses the production copy.
