@@ -28,15 +28,21 @@ def look_up(kerb, credentials):
     request = Request(PEOPLE_URL + quote(kerb, safe=""), headers=credentials)
     with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         data = loads(response.read().decode("utf-8"))
-    affiliation = data["item"]["affiliations"][0]
 
-    if affiliation["type"] != "student":
+    student = next(
+        (a for a in data["item"]["affiliations"] if a["type"] == "student"), None
+    )
+
+    if student is None:
         return {"error": "user is not a student"}
 
-    if affiliation["classYear"] == "G":
+    if student["classYear"] == "G":
         return {"error": "user is a graduate student (currently unhandled)"}
 
-    return {"year": int(affiliation["classYear"]) - 1}
+    if student["classYear"] == "U":
+        return {"error": "user is not in a degree program"}
+
+    return {"year": int(student["classYear"]) - 1}
 
 
 def respond(query):
