@@ -152,9 +152,7 @@ export default defineComponent({
             if (response.status !== 200) {
               console.log("Failed to find user year");
             } else {
-              const year = response.data.current_semester
-                ? Math.floor(response.data.current_semester / 2) + 1
-                : undefined;
+              const year = response.data.year;
               if (year === undefined) {
                 console.log("Failed to find user year");
               } else {
@@ -162,7 +160,10 @@ export default defineComponent({
                 console.log("setting year to " + year);
               }
             }
-          });
+          })
+          .catch(() => {
+            console.log("Failed to find user year");
+          };
       }
     },
   },
@@ -794,9 +795,6 @@ export default defineComponent({
       }
     },
     changeSemester: function (year) {
-      if (this.cookiesAllowed) {
-        this.$cookies.set("has_set_year", true);
-      }
       const currentMonth = new Date().getMonth();
       const sem =
         currentMonth >= 5 && currentMonth <= 10 ? 1 + year * 3 : 3 + year * 3;
@@ -806,6 +804,9 @@ export default defineComponent({
         .then(
           function (res) {
             if (res.status === 200 && res.data.success) {
+              if (this.cookiesAllowed) {
+                this.$cookies.set("has_set_year", true);
+              }
               this.$store.commit("setCurrentSemester", sem);
             }
           }.bind(this),
